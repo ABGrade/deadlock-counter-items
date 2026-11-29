@@ -1,0 +1,10 @@
+/build/
+/output/
+/mod/build/
+/mod/dist/
+node_modules/
+__pycache__/
+.env
+*.log
+*.vpk
+*.zip

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deadlock · Контрпредметы к файту</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header class="page-header">
+    <span class="brand">Deadlock / Counter Items</span>
+    <span id="catalog-version"></span>
+  </header>
+  <main>
+    <h1>Контрпредметы к файту</h1>
+    <div class="workspace">
+      <form class="input-pane" id="snapshot-form">
+        <label class="field-label" for="preset">Тестовый сценарий</label>
+        <select id="preset" name="preset"></select>
+        <p id="preset-note"></p>
+        <label class="field-label" for="snapshot">Снимок матча · JSON</label>
+        <textarea id="snapshot" rows="23" spellcheck="false" autocapitalize="off" required></textarea>
+        <button type="submit" id="run">Рассчитать</button>
+      </form>
+      <section class="results-pane" aria-label="Рекомендации">
+        <div class="result-heading">
+          <h2>Рекомендации</h2>
+          <span id="elapsed"></span>
+        </div>
+        <p id="summary" role="status"></p>
+        <ul id="enemy-evidence" aria-label="Оценка источников угроз"></ul>
+        <div class="toggle-group result-pages" id="result-page" aria-label="Раздел результатов">
+          <button type="button" data-page="recommendations" aria-pressed="true" aria-controls="recommendations">Рекомендации</button>
+          <button type="button" data-page="review" aria-pressed="false" aria-controls="review">Разбор расчёта</button>
+        </div>
+        <div id="recommendations">
+          <div class="filters">
+            <div class="toggle-group" id="view" aria-label="Режим оценки">
+              <button type="button" data-view="team" aria-pressed="true">По составу</button>
+              <button type="button" data-view="hero" aria-pressed="false">По героям</button>
+            </div>
+            <div class="toggle-group" id="budget" aria-label="Ценовой потолок">
+              <button type="button" data-budget="1600" aria-pressed="false">До 1 600</button>
+              <button type="button" data-budget="3200" aria-pressed="false">До 3 200</button>
+              <button type="button" data-budget="6400" aria-pressed="true">До 6 400</button>
+            </div>
+            <label class="buy-filter"><input id="buy-now" type="checkbox"> Можно купить</label>
+          </div>
+          <div id="results"></div>
+        </div>
+        <section id="review" class="audit" hidden aria-label="Разбор расчёта">
+          <div class="result-heading">
+            <h3>Баллы всех предметов</h3>
+            <button type="button" id="export-review" class="secondary" disabled>Скачать разбор JSON</button>
+          </div>
+          <p class="note">Выбери предмет, чтобы посмотреть причины оценки. Для предметов со сценарным расчётом можно сравнить исход до и после покупки.</p>
+          <div id="review-items"></div>
+          <div id="review-scenarios"></div>
+          <div id="review-detail"></div>
+        </section>
+        <details id="details" hidden>
+          <summary>Диагностика расчёта</summary>
+          <pre id="diagnostics"></pre>
+        </details>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

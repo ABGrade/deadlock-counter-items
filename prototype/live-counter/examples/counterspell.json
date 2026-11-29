@@ -1,0 +1,26 @@
+{
+  "minute": 24,
+  "own": {"hero": "Drifter", "health": 970, "maxHealth": 1200, "souls": 6400, "freeSlots": 2},
+  "enemies": [
+    {"slot": "fire", "hero": "Infernus"},
+    {"slot": "sleep", "hero": "Rem"},
+    {"slot": "snipe", "hero": "Vindicta"},
+    {"slot": "carbine", "hero": "Paradox"}
+  ],
+  "candidates": ["Counterspell", "Spirit Resilience", "Spirit Shielding"],
+  "scenarios": [
+    {"id": "telegraphed-explosion", "weight": 0.4, "events": [
+      {"time": 3, "kind": "attack", "source": "fire", "target": "self", "channel": "spirit", "ability": "Concussive Combustion", "damage": 320, "control": 1.1, "controlType": "stun", "cueLead": 1.4, "cueExpectedLead": 1.4, "cueReliability": 0.95, "parryable": true, "roll": 0.25}
+    ]},
+    {"id": "sleep-window-hypothesis", "weight": 0.25, "events": [
+      {"time": 3, "kind": "attack", "source": "sleep", "target": "self", "channel": "spirit", "ability": "Naptime", "damage": 0, "control": 1.6, "controlType": "sleep", "effectId": "sleep:first", "application": true, "cueLead": 0.95, "cueExpectedLead": 0.95, "cueReliability": 0.9, "parryable": true, "roll": 0.3},
+      {"time": 4.6, "kind": "attack", "source": "sleep", "target": "self", "channel": "spirit", "ability": "Naptime wake", "damage": 170, "effectId": "sleep:first", "application": false, "parryable": false}
+    ]},
+    {"id": "abrupt-sniper-hit", "weight": 0.2, "events": [
+      {"time": 3, "kind": "attack", "source": "snipe", "target": "self", "channel": "spirit", "ability": "Assassinate", "damage": 430, "cueLead": 0.07, "cueReliability": 0.4, "parryable": true, "roll": 0.58}
+    ]},
+    {"id": "held-charge", "weight": 0.15, "events": [
+      {"time": 3, "kind": "attack", "source": "carbine", "target": "self", "channel": "spirit", "ability": "Kinetic Carbine", "damage": 290, "control": 0.5, "cueLead": 0.24, "cueReliability": 0.65, "parryable": true, "roll": 0.65}
+    ]}
+  ]
+}

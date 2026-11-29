@@ -1,0 +1,135 @@
+#DeadlockCounterNav .ShopNavigationTabBackground {
+  opacity-brush: gradient(linear, 0% 0%, 100% 0%, from(#87a99b), to(#577e72));
+}
+
+#DeadlockCounterNav:hover .ShopNavigationTabBackground, .DCOpen #DeadlockCounterNav .ShopNavigationTabBackground {
+  opacity-brush: gradient(linear, 0% 0%, 100% 0%, from(#b0cfb9), to(#85a99a));
+}
+
+#DeadlockCounterNav .ShopNavigationTabIcon {
+  background-image: url("s2r://panorama/images/icons/icon_star.vsvg");
+  background-size: 26px 26px;
+  wash-color: #172e2b;
+}
+
+.DCOpen #ShopNavigation > .NavigationButton {
+  height: 75px;
+  background-image: none;
+}
+.DCOpen #ShopNavigation > .NavigationButton .ShopNavigationTab { height: 75px; }
+.DCOpen #ShopNavigation #DeadlockCounterNav, .DCOpen #ShopNavigation #DeadlockCounterNav .ShopNavigationTab {
+  height: 200px;
+  z-index: 2;
+}
+
+.DCOpen #ShopModsContainer #ShopModListsContainer { background-image: none; background-color: #00000000; }
+.DCOpen #NavPageBacker, .DCOpen #ShopModsContainer #ShopModListsContainer > .DCSuppressedStock { opacity: 0; }
+
+#DeadlockCounterPanel {
+  visibility: collapse;
+  width: 100%;
+  height: 100%;
+  color: #f0e2c6;
+  z-index: 15;
+}
+
+.DCOpen.DCAnchor_showingFavorites.showingFavorites #DeadlockCounterPanel,
+.DCOpen.DCAnchor_showingRecommendations.showingRecommendations #DeadlockCounterPanel,
+.DCOpen.DCAnchor_showingAllItems.showingAllItems #DeadlockCounterPanel,
+.DCOpen.DCAnchor_showingWeapon.showingWeapon #DeadlockCounterPanel,
+.DCOpen.DCAnchor_showingTech.showingTech #DeadlockCounterPanel,
+.DCOpen.DCAnchor_showingArmor.showingArmor #DeadlockCounterPanel,
+.DCOpen.DCAnchor_showingFilters.showingFilters #DeadlockCounterPanel,
+.DCOpen.DCAnchor_unknown #DeadlockCounterPanel { visibility: visible; }
+
+.DCSelectors { width: 100%; flow-children: right; padding: 6px 20px 0px; z-index: 3; }
+.DCActions { horizontal-align: right; ignore-parent-flow: true; flow-children: right; }
+.DCDebug { width: 110px; }
+.DCDebug .DCControlText { horizontal-align: center; }
+.DCStatus { position: 20px 42px 0px; padding: 6px 10px; color: #fff0d5; background-color: #2d483e; font-size: 15px; z-index: 4; }
+.DCControlRow { flow-children: right; margin-right: 9px; }
+.DCControl {
+  padding: 3px 7px;
+  margin-right: 4px;
+  background-color: #e2d4bbdd;
+  border: 1px solid #2d483e60;
+  border-radius: 3px;
+}
+.DCControl:hover, .DCControl.DCSelected { background-color: #2d483e; }
+.DCControlText { color: #2d483e; font-size: 15px; font-weight: bold; vertical-align: center; }
+.DCControl:hover .DCControlText, .DCControl.DCSelected .DCControlText { color: #fff0d5; }
+
+.DCBody { width: 100%; height: 100%; z-index: 1; }
+.DCResults { width: 100%; height: 100%; flow-children: down; overflow: squish scroll; }
+.DCResults.DCHeroResults { overflow: noclip; }
+.DCCatalogue, .DCHeroSheet { width: 100%; height: 100%; }
+.DCBackground, .DCCatalogueImage { width: 100%; height: 100%; }
+.DCBackground { z-index: 0; }
+.DCAccent { width: 13px; height: 100%; z-index: 1; }
+.DCAccentInk {
+  width: 10px;
+  height: 100%;
+  background-color: gradient(linear, 0% 0%, 100% 0%, from(#84a598), color-stop(.58, #a0c0ad), to(#8eae9e));
+}
+.DCAccentGrain {
+  width: 100%;
+  height: 100%;
+  background-image: url("s2r://panorama/images/shop/catalog/catalog_shop_tab_edge_overlay_psd.vtex");
+  background-size: 32px 235px;
+  background-position: right top;
+  background-repeat: repeat;
+  wash-color: #9fbfac;
+  opacity: .68;
+}
+.DCCatalogue_best { position: 3% 21% 0px; }
+.DCCatalogue_next { position: 3% 63% 0px; }
+.DCCatalogue_specialist { position: 50% 63% 0px; }
+.DCCatalogueMessage { position: 3% 24% 0px; font-size: 17px; }
+.DCTierRow { flow-children: right; }
+.DCItemSlot { width: 90px; height: 150px; margin: 3px 5px; }
+.DCItemHost { width: 100%; height: 120px; flow-children: down; overflow: noclip; }
+.DCItemHost > CitadelShopMod { horizontal-align: center; vertical-align: top; }
+.DCItemSlot:hover { z-index: 1; }
+.DCCard { width: 82px; height: 114px; horizontal-align: center; border-radius: 4px; }
+.DCCard { background-color: #273338; border: 1px solid #af9b7780; }
+.DCCard:hover, .DCCard:focus { border: 2px solid #c4ac81; brightness: 1.13; }
+.DCItemImage { width: 60px; height: 60px; horizontal-align: center; margin-top: 4px; }
+.DCItemName { width: 96%; height: 25px; text-align: center; horizontal-align: center; margin-top: 67px; font-size: 13px; font-weight: bold; text-overflow: shrink; }
+.DCItemPrice { horizontal-align: center; vertical-align: bottom; margin-bottom: 4px; font-size: 13px; }
+.DCCoverage { horizontal-align: left; vertical-align: bottom; margin: 0 0 4px 5px; font-size: 13px; font-weight: bold; color: #f0e2c6; }
+.DCWhyButton { width: 23px; height: 23px; horizontal-align: right; vertical-align: bottom; background-color: #26353d; border-radius: 3px; z-index: 2; }
+.DCWhyButton:hover { background-color: #455861; }
+.DCWhyLabel { horizontal-align: center; vertical-align: center; font-size: 15px; font-weight: bold; color: #fff1d5; }
+.DCHeroHeaderBar { width: 91.5%; height: 13%; horizontal-align: center; position: 0px 16.5% 0px; flow-children: right; }
+.DCHeroHeading { width: 16.666667%; height: 100%; }
+.DCHeroIcon { width: 50px; height: 50px; horizontal-align: center; vertical-align: center; margin-top: -14px; }
+.DCHeroName { width: 100%; height: 22px; vertical-align: bottom; margin-bottom: 5px; text-align: center; font-size: 15px; font-weight: bold; text-overflow: shrink; text-shadow: 1px 1px 3px #12191c; }
+.DCHeroScroll { width: 100%; height: 67%; vertical-align: bottom; overflow: squish scroll; }
+.DCHeroColumns { width: 91.5%; height: fit-children; horizontal-align: center; flow-children: right; }
+.DCHeroColumn { width: 16.666667%; height: fit-children; flow-children: down; }
+.DCHeroColumn .DCItemSlot { width: 118px; max-width: 100%; height: 119px; margin: 0px; horizontal-align: center; }
+.DCHeroColumn .DCWhyButton { width: 20px; height: 20px; margin-bottom: 4px; }
+.DCHeroEmpty { width: 100%; padding: 8px 10px; text-align: center; font-size: 14px; }
+.DCMessage { margin: 55px 14px 0px; font-size: 18px; }
+
+.DCDetails {
+  width: 375px;
+  max-height: 95%;
+  horizontal-align: right;
+  margin: 42px 10px 0px 0px;
+  z-index: 4;
+  flow-children: down;
+  overflow: squish scroll;
+  padding: 12px;
+  color: #f5e3bf;
+  background-color: #2d2e24;
+  border: 1px solid #8e7953;
+}
+.DCDetailHeader { width: 100%; flow-children: right; }
+.DCDetailTitle { width: fill-parent-flow(1); font-size: 23px; font-weight: bold; }
+.DCDetailClose { width: 30px; height: 28px; background-color: #4b4537; }
+.DCDetailClose:hover { background-color: #705e40; }
+.DCDetailClose .DCControlText { horizontal-align: center; color: #fff0d5; }
+.DCDescription { width: 100%; font-size: 16px; margin-top: 5px; }
+.DCDetailTarget { font-weight: bold; font-size: 16px; margin-top: 6px; }
+.DCHidden { visibility: collapse; }

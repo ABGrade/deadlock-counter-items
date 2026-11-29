@@ -1,0 +1,302 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { simulateFight } from './fight.mjs';
+import { itemEffects } from './mechanics.mjs';
+
+const {items} = JSON.parse(readFileSync(new URL('../../data/catalog.json', import.meta.url), 'utf8'));
+const effect = name => itemEffects(items.find(item => item.name === name));
+const own = {health: 1000, maxHealth: 1350, role: 'carry', reaction: {median: .25, sigma: .05, anticipation: 0}};
+
+function attack(time, fields) {
+  return {time, kind: 'attack', source: 'enemy:1', target: 'self', channel: 'spirit', damage: 100, ...fields};
+}
+
+function shot(time, fields) {
+  return {time, kind:'output', source:'own', targetSource:'enemy:1', channel:'bullet', delivery:'gun', damage:10, distance:15, ...fields};
+}
+
+test('a short burst can finish Inhibitor buildup before Toxic Bullets', () => {
+  const effects = ['Toxic Bullets','Inhibitor'].map(effect);
+  const haze = {...own, weaponCadence:{maxShotsPerSecond:1 / .105}};
+  const series = Array.from({length:14}, (_, index) => shot(index * .105, {damage:1}));
+  const enemyHealth = {'enemy:1':{health:1700,maxHealth:2200}};
+  const followUp = [
+    attack(1.5, {channel:'bullet'}), attack(1.6, {channel:'melee'}), attack(1.7, {channel:'spirit'}),
+    {time:2, kind:'heal', target:'enemy',source:'enemy:1',amount:300}, attack(7),
+  ];
+  const run = count => simulateFight({duration:8,events:[...series.slice(0,count),...followUp],enemyHealth},haze,effects);
+  const procs = result => result.actions.filter(action => action.type === 'buildup-applied').map(action => action.name);
+  assert.deepEqual(procs(run(8)), []);
+  const short = run(9);
+  assert.deepEqual(procs(short), ['Inhibitor']);
+  assert.equal(short.actions.filter(action => action.type === 'outgoing-reduced').length, 3);
+  assert.equal(short.healingDenied, 120);
+  const full = run(14);
+  assert.deepEqual(procs(full), ['Inhibitor','Toxic Bullets']);
+  const ticks = full.actions.filter(action => action.type === 'bleed-damage');
+  assert.equal(ticks.length, 8);
+  assert.ok(Math.abs(ticks[0].amount - 2200 * .019 * .5) < 1e-8);
+  assert.equal(full.healingDenied, 120);
+});
+
+test('buildup is target-specific, decays through lost contact, and is reduced by falloff', () => {
+  const effects = [effect('Toxic Bullets')];
+  const haze = {...own, weaponCadence:{maxShotsPerSecond:1 / .105}};
+  const series = Array.from({length:14}, (_, index) => shot(index * .105, {damage:1}));
+  const run = events => simulateFight({duration:14, events, enemyHealth:{'enemy:1':2200,'enemy:2':2200}},haze,effects);
+  for (const sequence of [
+    series.map((event,index) => ({...event, targetSource:index % 2 ? 'enemy:2' : 'enemy:1'})),
+    series.map((event,index) => ({...event, time:event.time + (index >= 7 ? 7 : 0)})),
+    series.map(event => ({...event, distance:50})),
+    series.map(event => ({...event, bulletContact:false})),
+  ]) assert.ok(!run(sequence).actions.some(action => action.type === 'buildup-applied'));
+  assert.ok(run(series).actions.some(action => action.type === 'buildup-applied'));
+});
+
+test('ordinary melee can build Inhibitor but never Toxic Bullets', () => {
+  const events = Array.from({length:4}, (_, index) => shot(index, {channel:'melee', delivery:'melee'}));
+  const result = simulateFight({duration:4, events, enemyHealth:{'enemy:1':1800}},
+    {...own, weaponCadence:{maxShotsPerSecond:1.6}}, ['Toxic Bullets','Inhibitor'].map(effect));
+  assert.deepEqual(result.actions.filter(action => action.type === 'buildup-applied').map(action => action.name), ['Inhibitor']);
+});
+
+test('Siphon requires a bullet hit, transfers more from a tank and expires on both sides', () => {
+  const options = [effect('Siphon Bullets')];
+  const events = [shot(0), shot(.4), shot(1.3, {bulletContact:false}),
+    shot(1.4, {abilityDamage:true}), shot(1.5, {channel:'spirit'}), shot(2)];
+  const compare = (hp, duration, distance) => simulateFight({
+    duration, events:events.map(event => ({...event, distance})), enemyHealth:{'enemy:1':{health:hp,maxHealth:hp}},
+  }, own, options);
+  const small = compare(1000, 4, 15);
+  const tank = compare(3000, 4, 15);
+  const far = compare(3000, 4, 50);
+  const steals = run => run.actions.filter(action => action.type === 'health-stolen');
+  assert.deepEqual(steals(tank).map(action => action.time), [0, 2]);
+  assert.equal(steals(tank)[0].amount, 75);
+  assert.equal(steals(small)[0].amount, 25);
+  assert.ok(steals(far)[0].amount < steals(tank)[0].amount);
+  assert.ok(tank.maxHealth > small.maxHealth && tank.enemyHealth['enemy:1'].maxHealth < 3000);
+  assert.equal(compare(3000, 18, 15).maxHealth, tank.maxHealth);
+  const expired = compare(3000, 20, 15);
+  assert.equal(expired.maxHealth, own.maxHealth);
+  assert.equal(expired.enemyHealth['enemy:1'].health, 2940);
+});
+
+test('Decay ticks against current health and cannot finish a target', () => {
+  const events = [shot(0, {damage:.01})];
+  const run = health => simulateFight({duration:4, events,
+    enemyHealth:{'enemy:1':{health,maxHealth:1000}}}, own, [effect('Decay')]);
+  const ticks = run(1000).actions.filter(action => action.type === 'decay-damage');
+  assert.ok(ticks.length >= 3 && ticks[0].amount > ticks[1].amount);
+  assert.equal(run(1.02).enemyHealth['enemy:1'].health, 1);
+});
+
+test('Healbane heals from a marked enemy death and already-applied effects can outlast their caster', () => {
+  const enemyHealth = {'enemy:1':{health:400,maxHealth:500}};
+  const events = [
+    shot(1, {channel:'spirit', delivery:'spirit'}),
+    shot(2, {damage:500}),
+    attack(3, {damage:1000}),
+    attack(4, {damage:60, application:false, appliedAt:1.5}),
+  ];
+  const run = events => simulateFight({duration:12, events, enemyHealth}, own, [effect('Healbane')]);
+  const marked = run(events);
+  assert.equal(marked.health, own.health + 170 - 60);
+  assert.equal(marked.damageTaken, 60);
+  assert.equal(run(events.slice(1)).healing, 0);
+  assert.equal(run([events[0], {...events[1], time:10}]).healing, 0);
+});
+
+test('Counterspell shares cooldown across enemies and acts only inside a cue window', () => {
+  const cue = {parryable: true, cueLead: 1.3, cueExpectedLead: 1.3, cueReliability: 1, roll: .5};
+  const scenario = {duration: 30, events: [
+    attack(2, cue),
+    attack(6, {...cue, source: 'enemy:2'}),
+    attack(24, {...cue, cueLead: .05, cueExpectedLead: 0, source: 'enemy:3'}),
+    attack(27, {...cue, source: 'enemy:4'}),
+  ]};
+  const result = simulateFight(scenario, own, [effect('Counterspell')]);
+  assert.deepEqual(result.actions.filter(action => action.type === 'parry-block').map(action => action.source),
+    ['enemy:1', 'enemy:4']);
+  assert.equal(result.damageTaken, 200);
+});
+
+test('Metal Skin reacts after the first contact without absorbing that hit', () => {
+  const incoming = {channel: 'bullet', cueLead: 0, cueReliability: 0, roll: .5};
+  const result = simulateFight({duration: 3, events: [attack(1, incoming), attack(2, incoming)]}, own,
+    [effect('Metal Skin')]);
+  assert.ok(result.damageTaken > 0 && result.damageTaken <= 100);
+  assert.ok(result.actions.some(action => action.name === 'Metal Skin' && action.type === 'activate' && action.time > 1 && action.time < 2));
+});
+
+test('the blocked application prevents the associated wake hit', () => {
+  const scenario = {duration: 7, events: [
+    attack(2, {damage: 0, effectId: 'sleep', application: true, controlType: 'sleep', control: 1.6,
+      parryable: true, cueLead: 1, cueExpectedLead: 1, cueReliability: 1}),
+    attack(3.6, {damage: 170, effectId: 'sleep', application: false, parryable: false}),
+  ]};
+  assert.equal(simulateFight(scenario, own).damageTaken, 170);
+  const blocked = simulateFight(scenario, own, [effect('Counterspell')]);
+  assert.equal(blocked.damageTaken, 0);
+  assert.equal(blocked.controlSeconds, 0);
+});
+
+test('Healbane changes effective healing on its recipient, with overheal capped', () => {
+  const events = [
+    {time: .2, kind: 'output', target: 'enemy', targetSource: 'enemy:1', channel: 'spirit', damage: 10},
+    {time: 1, kind: 'heal', target: 'enemy', targetSource: 'enemy:2', amount: 100},
+    {time: 2, kind: 'heal', target: 'enemy', targetSource: 'enemy:1', amount: 1000},
+  ];
+  const enemyHealth = {'enemy:1':{health:900,maxHealth:1000}, 'enemy:2':{health:400,maxHealth:1000}};
+  const fullyRestored = simulateFight({duration: 4, events, enemyHealth}, own, [effect('Healbane')]);
+  assert.equal(fullyRestored.healingDenied, 0);
+  const partiallyRestored = simulateFight({duration: 4, enemyHealth, events: [events[0], events[1], {...events[2], amount: 100}]},
+    own, [effect('Healbane')]);
+  assert.ok(partiallyRestored.healingDenied > 0 && partiallyRestored.healingDenied < 100);
+});
+
+test('Counterspell blocks one whole ability including both damage packets, then closes', () => {
+  const cue = {parryable: true, cueLead: .5, cueReliability: 1};
+  const result = simulateFight({duration: 3, events: [
+    attack(1, {...cue, impactId: 'chimera'}),
+    attack(1, {channel: 'bullet', impactId: 'chimera', abilityDamage: true}),
+    attack(1.2, {...cue, source: 'enemy:2', cueLead: 0}),
+  ]}, own, [effect('Counterspell')]);
+  assert.equal(result.damageTaken, 100);
+  assert.equal(result.actions.filter(action => action.type === 'parry-block').length, 1);
+});
+
+test('Spirit Resilience adds the low-health stat to its own base resistance', () => {
+  const events = [attack(1, {damage: 100})];
+  const result = simulateFight({events}, {...own, health: 200}, [effect('Spirit Resilience')]);
+  assert.ok(Math.abs(result.damageTaken - 55) < 1e-8);
+});
+
+test('Cheat Death rewards a real escape and cannot erase a longer stun or bypass cooldown', () => {
+  const events = [attack(1, {damage: 1400}), attack(6, {damage: 600})];
+  const mobile = {...own, escape: {ready: true, castTime: .3, success: 1}};
+  const options = [effect('Cheat Death')];
+  const escaped = simulateFight({events}, mobile, options);
+  assert.equal(escaped.escaped, true);
+  assert.equal(escaped.alive, true);
+  for (const blocked of [
+    simulateFight({events}, own, options),
+    simulateFight({events: [{...events[0], control: 4.8, controlType: 'stun'}, events[1]]}, mobile, options),
+    simulateFight({events}, {...mobile, cooldowns: {[options[0].key]: 20}}, options),
+    simulateFight({events: [events[0], attack(1.1, {damage: 10, dispelBuffs: true}), events[1]]}, mobile, options),
+  ]) assert.equal(blocked.alive, false);
+  const lateEscape = simulateFight({events:[{...events[0], control:4.4, controlType:'stun'}, events[1]]}, mobile, options);
+  assert.equal(lateEscape.escaped, true);
+});
+
+test('Cheat Death counts a finish only if penalized damage can take out the threat', () => {
+  const events = [attack(1, {damage: 1400}),
+    {kind: 'output', time: 2, targetSource: 'enemy:1', channel: 'bullet', damage: 300},
+    attack(6, {damage: 100})];
+  const compare = health => simulateFight({events, enemyHealth: {'enemy:1': {health, maxHealth: 1000}}}, own, [effect('Cheat Death')]);
+  assert.equal(compare(120).alive, true);
+  assert.equal(compare(121).alive, false);
+});
+
+test('Cheat Death buys time for a later retreat and gains no survival when retreat already works', () => {
+  const events = [attack(2, {damage:1800}), attack(5, {damage:300}), attack(6.7, {damage:200, requiresTargetable:true})];
+  const scenario = {duration:8, retreatAt:1.1, events};
+  const retreat = {name:'Sanguine Retreat', kind:'ability', travelTime:.65, success:1, untargetableInTravel:true};
+  const withRoute = readyAt => ({...own, escapeRoutes:[{...retreat, readyAt}]});
+  const protection = [effect('Cheat Death')];
+  assert.equal(simulateFight(scenario, withRoute(0)).survivalStatus, 'exited');
+  assert.equal(simulateFight(scenario, withRoute(3)).survivalStatus, 'eliminated');
+  const after = simulateFight(scenario, withRoute(3), protection);
+  assert.equal(after.survivalStatus, 'exited');
+  assert.ok(after.actions.some(action => action.type === 'escape-during-protection' && action.time === 3.65));
+  const split = simulateFight(scenario, withRoute(6.35), protection);
+  assert.equal(split.survivalStatus, 'exited');
+  assert.ok(split.actions.some(action => action.type === 'untargetable-avoid' && action.time === 6.7));
+  assert.equal(simulateFight(scenario, withRoute(7), protection).survivalStatus, 'eliminated');
+});
+
+test('an expired recast or a stun can close its window, while an unresolved episode is separate from death', () => {
+  const events = [attack(2, {damage:1800}), attack(4, {damage:10, control:2.1, controlType:'stun'}),
+    attack(6.7, {damage:200})];
+  const protection = [effect('Cheat Death')];
+  const route = {readyAt:4.1, availableUntil:5, travelTime:.65, success:1};
+  const full = simulateFight({duration:8, retreatAt:1.1, events}, {...own, escapeRoutes:[route]}, protection);
+  assert.equal(full.survivalStatus, 'eliminated');
+  const short = simulateFight({duration:6, events:events.slice(0, 2)}, own, protection);
+  assert.equal(short.health, 1);
+  assert.equal(short.survivalStatus, 'unresolved');
+});
+
+test('both counterfactuals use the same retreat roll regardless of the lethal hit roll', () => {
+  const escape = {readyAt:3, travelTime:.65, success:.4};
+  const setup = {duration:7, retreatAt:1, events:[attack(2, {damage:1800, roll:.01})]};
+  const after = simulateFight(setup, {...own, escapeRoutes:[escape]}, [effect('Cheat Death')]);
+  assert.equal(after.escaped, false);
+  assert.ok(after.actions.some(action => action.type === 'retreat-failed' && action.reason === 'route-failed'));
+});
+
+test('control before the cast finishes prevents untargetability in travel', () => {
+  const scenario = {duration:2, retreatAt:.1, events:[
+    attack(.2, {damage:0, control:1, controlType:'stun'}),
+    attack(.8, {damage:2000, requiresTargetable:true}),
+  ]};
+  const ready = {readyAt:0, castTime:.6, travelTime:.65, untargetableInTravel:true, success:1};
+  const result = simulateFight(scenario, {...own, escapeRoutes:[ready]});
+  assert.equal(result.survivalStatus, 'eliminated');
+  assert.ok(result.actions.some(action => action.type === 'retreat-failed' && action.time === .2));
+  assert.ok(!result.actions.some(action => action.type === 'untargetable-avoid'));
+});
+
+test('silence blocks the ability route but can leave a path on foot', () => {
+  const scenario = {duration:6, retreatAt:1, events:[
+    attack(.8, {damage:0, control:3, controlType:'silence'}), attack(2, {damage:2000}),
+  ]};
+  const escapeRoutes = [{name:'Dash', kind:'ability', readyAt:0, travelTime:.65, success:1}];
+  assert.equal(simulateFight(scenario, {...own, escapeRoutes}).survivalStatus, 'eliminated');
+  escapeRoutes.push({name:'Cover', kind:'movement', readyAt:0, travelTime:.8, success:1});
+  assert.equal(simulateFight(scenario, {...own, escapeRoutes}).survivalStatus, 'exited');
+});
+
+test('Knockdown uses range and delay, and independent ally coverage reduces its marginal value', () => {
+  const events = Array.from({length: 7}, (_, n) => attack(1 + n * .6, {distance: 20, damage: 200,
+    channeling: true, sequenceId: 'storm', sequenceStart: 1, cueLead: n === 0 ? .5 : undefined}));
+  const candidate = effect('Knockdown');
+  assert.ok(simulateFight({events}, own, [candidate]).alive);
+  assert.equal(simulateFight({events: events.map(row => ({...row, distance: 55}))}, own, [candidate]).alive, false);
+  const allyResponses = [{source: 'enemy:1', kind: 'interrupt', range: 40, distance: 20, availability: 1, delay: 1, duration: .5}];
+  const base = simulateFight({events, allyResponses}, own);
+  assert.equal(simulateFight({events, allyResponses}, own, [candidate]).damageTaken, base.damageTaken);
+  assert.ok(base.alive);
+});
+
+test('a newly mapped item can reuse an effect and a disabled or unknown one cannot', () => {
+  const catalogItem = items.find(item => item.name === 'Disarming Hex');
+  const renamed = {...catalogItem, key: 'upgrade_new_disarm', name: 'New Disarm'};
+  assert.equal(itemEffects(renamed), null);
+  assert.equal(itemEffects({...renamed, counterRule: 'Disarming Hex'}).offense.kind, 'disarm');
+  assert.equal(itemEffects({...catalogItem, disabled: true}), null);
+});
+
+test('a threshold shield needs a nonlethal triggering hit and must change the next impact', () => {
+  const shield = effect('Spirit Shielding');
+  const result = (damage, next) => simulateFight({events: [attack(1, {damage}), attack(2, {damage: next})]},
+    {...own, health: 450}, [shield]);
+  assert.equal(result(500, 0).alive, false);
+  assert.equal(result(250, 300).alive, true);
+  assert.equal(result(250, 950).alive, false);
+});
+
+test('already-applied ally antiheal leaves only the marginal healing reduction', () => {
+  const events = [
+    {kind: 'output', time: 1, targetSource: 'enemy:1', channel: 'spirit', damage: 20},
+    {kind: 'heal', time: 2, target: 'enemy', targetSource: 'enemy:1', amount: 100},
+  ];
+  const enemyHealth = {'enemy:1': {health: 500, maxHealth: 1000}};
+  const allyResponses = [{source: 'enemy:1', kind: 'antiheal', availability: 1, delay: 0,
+    range: 30, distance: 15, duration: 5, reduction: .8}];
+  const base = simulateFight({events, enemyHealth, allyResponses}, own);
+  assert.ok(base.healingDenied > 0);
+  assert.equal(simulateFight({events, enemyHealth, allyResponses}, own, [effect('Healbane')]).healingDenied, base.healingDenied);
+  assert.equal(simulateFight({events: [events[1]], enemyHealth, allyResponses}, own).healingDenied, base.healingDenied);
+});

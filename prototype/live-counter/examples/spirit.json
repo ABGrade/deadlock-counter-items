@@ -1,0 +1,24 @@
+{
+  "minute": 21,
+  "seed": 6864,
+  "scenarioCount": 48,
+  "own": {
+    "hero": "Drifter",
+    "health": 1060,
+    "maxHealth": 1280,
+    "souls": 4800,
+    "freeSlots": 2,
+    "items": [],
+    "reaction": { "median": 0.27, "sigma": 0.085, "anticipation": 0.18 }
+  },
+  "enemies": [
+    {
+      "slot": "wraith",
+      "hero": "Wraith",
+      "items": ["Boundless Spirit", "Mystic Reverb", "Superior Cooldown"],
+      "inventory": "complete",
+      "souls": 19500
+    }
+  ],
+  "candidates": ["Bullet Resilience", "Metal Skin", "Weapon Shielding", "Spirit Resilience", "Spirit Shielding", "Counterspell"]
+}
