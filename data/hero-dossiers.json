@@ -1,11 +1,11 @@
 {
   "metadata": {
     "catalog": {
-      "date": "2026-11-29",
-      "clientVersion": 6883,
+      "date": "2026-12-01",
+      "clientVersion": 6890,
       "sources": {
-        "heroes": "https://api.deadlock-api.com/v1/assets/heroes?only_active=true&language=english&client_version=6883",
-        "items": "https://api.deadlock-api.com/v1/assets/items?language=english&client_version=6883"
+        "heroes": "https://api.deadlock-api.com/v1/assets/heroes?only_active=true&language=english&client_version=6890",
+        "items": "https://api.deadlock-api.com/v1/assets/items?language=english&client_version=6890"
       }
     },
     "purchases": {
@@ -74,7 +74,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 760,
+        "max_health": 785,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -109,7 +109,7 @@
       "weapon": {
         "name": "Incendiary Remarks",
         "can_zoom": true,
-        "bullet_damage": 5.5,
+        "bullet_damage": 5.72,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -176,10 +176,10 @@
         "shots_per_second_with_reload": 5.060918462980319,
         "bullets_per_second": 9.523809523809524,
         "bullets_per_second_with_reload": 5.060918462980319,
-        "damage_per_second": 52.38095238095238,
-        "damage_per_second_with_reload": 27.835051546391753,
-        "damage_per_shot": 5.5,
-        "damage_per_magazine": 148.5
+        "damage_per_second": 54.476190476190474,
+        "damage_per_second_with_reload": 28.948453608247423,
+        "damage_per_shot": 5.72,
+        "damage_per_magazine": 154.44
       },
       "abilities": [
         {
@@ -1856,7 +1856,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -1891,7 +1891,7 @@
       "weapon": {
         "name": "Cold Calculus",
         "can_zoom": true,
-        "bullet_damage": 10.8,
+        "bullet_damage": 11.23,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -1958,10 +1958,10 @@
         "shots_per_second_with_reload": 3.9647275958712145,
         "bullets_per_second": 5.830903790087464,
         "bullets_per_second_with_reload": 3.9647275958712145,
-        "damage_per_second": 62.973760932944614,
-        "damage_per_second_with_reload": 42.81905803540912,
-        "damage_per_shot": 10.8,
-        "damage_per_magazine": 313.20000000000005
+        "damage_per_second": 65.48104956268223,
+        "damage_per_second_with_reload": 44.52389090163374,
+        "damage_per_shot": 11.23,
+        "damage_per_magazine": 325.67
       },
       "abilities": [
         {
@@ -3585,7 +3585,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 690,
+        "max_health": 715,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -5201,7 +5201,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 805,
+        "max_health": 830,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -6687,7 +6687,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 735,
+        "max_health": 760,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -8401,7 +8401,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -8516,7 +8516,7 @@
           "slot": "signature1",
           "name": "Card Trick",
           "nameRu": "Карточный трюк",
-          "description": "Deal weapon damage to summon cards of a random suit. Each card can be thrown, dealing damage and applying a different effect depending on its suit. Cards thrown fly towards the enemy or point under your crosshair.\nAlt-cast to throw first card\nThrow homing cards\n+40 Damage and increased Spirit Scaling\nAll suits are improved and higher chance for Jokers",
+          "description": "Deal weapon damage to summon cards of a random suit. Each card can be thrown, dealing damage and applying a different effect depending on its suit. Cards thrown fly towards the enemy or point under your crosshair.\nAlt-cast to throw first card\nThrow homing cards\n+40 Damage and increased Spirit Scaling\nAll suits are improved and higher chance for Jokers\n+8% Card Summon Rate",
           "descriptionRu": "Наносите урон от оружия, чтобы призвать карты случайной масти. При броске каждая карта наносит урон и накладывает эффект в зависимости от масти. Брошенные карты летят во врага или куда направлен ваш прицел.\nАльт. применение: бросить первую карту.\nБросок самонаводящихся карт\n+40 ед. к урону и увеличенный множитель спиритической мощи\nВсе масти улучшены, повышенный шанс получения джокеров",
           "properties": {
             "AbilityCooldown": {
@@ -9977,7 +9977,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -10012,7 +10012,7 @@
       "weapon": {
         "name": "Services Rendered",
         "can_zoom": true,
-        "bullet_damage": 6.08,
+        "bullet_damage": 6.32,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -10082,10 +10082,10 @@
         "shots_per_second_with_reload": 3.7931034482758625,
         "bullets_per_second": 4.761904761904762,
         "bullets_per_second_with_reload": 3.7931034482758625,
-        "damage_per_second": 28.952380952380953,
-        "damage_per_second_with_reload": 23.062068965517245,
-        "damage_per_shot": 6.08,
-        "damage_per_magazine": 401.28000000000003
+        "damage_per_second": 30.095238095238095,
+        "damage_per_second_with_reload": 23.972413793103453,
+        "damage_per_shot": 6.32,
+        "damage_per_magazine": 417.12
       },
       "abilities": [
         {
@@ -11934,7 +11934,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -11969,7 +11969,7 @@
       "weapon": {
         "name": "Trade Secret",
         "can_zoom": true,
-        "bullet_damage": 6.8,
+        "bullet_damage": 7.07,
         "bullet_gravity_scale": 0.1,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -12038,10 +12038,10 @@
         "shots_per_second_with_reload": 4.9667846278015775,
         "bullets_per_second": 7.558578987150416,
         "bullets_per_second_with_reload": 4.9667846278015775,
-        "damage_per_second": 51.398337112622826,
-        "damage_per_second_with_reload": 33.77413546905073,
-        "damage_per_shot": 6.8,
-        "damage_per_magazine": 272.0
+        "damage_per_second": 53.43915343915344,
+        "damage_per_second_with_reload": 35.115167318557155,
+        "damage_per_shot": 7.07,
+        "damage_per_magazine": 282.8
       },
       "abilities": [
         {
@@ -13565,7 +13565,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 805,
+        "max_health": 830,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -13600,7 +13600,7 @@
       "weapon": {
         "name": "The Vonnegun",
         "can_zoom": true,
-        "bullet_damage": 12.6,
+        "bullet_damage": 13.1,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -13667,10 +13667,10 @@
         "shots_per_second_with_reload": 2.547770700636943,
         "bullets_per_second": 3.8095238095238093,
         "bullets_per_second_with_reload": 2.547770700636943,
-        "damage_per_second": 47.99999999999999,
-        "damage_per_second_with_reload": 32.10191082802548,
-        "damage_per_shot": 12.6,
-        "damage_per_magazine": 252.0
+        "damage_per_second": 49.9047619047619,
+        "damage_per_second_with_reload": 33.375796178343954,
+        "damage_per_shot": 13.1,
+        "damage_per_magazine": 262.0
       },
       "abilities": [
         {
@@ -15238,13 +15238,13 @@
         "playstyle": "Своевременное лечение и правильное разделение командного боя — вот разница между лёгкой победой и сокрушительным поражением. Кельвин быстро скользит по полю боя и замедляет врагов, чем обеспечивает своей команде преимущество в манёвренности."
       },
       "baseStats": {
-        "max_move_speed": 6.7,
+        "max_move_speed": 6.5,
         "sprint_speed": 1.1,
         "crouch_speed": 4.75,
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 805,
+        "max_health": 830,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -15741,7 +15741,7 @@
           "slot": "signature3",
           "name": "Arctic Beam",
           "nameRu": "Арктический луч",
-          "description": "Shoot freezing cold energy out in front of you, damaging targets and progressively reducing their movement and fire rate the longer you sustain the beam on them. You have reduced move speed while using Arctic Beam. The beam may also claim Souls.\nApply an escalating slow\n-20.0% to Fire Rate and Move Speed\n+20.0 DPS and increased Spirit Scaling\n-13s Cooldown and Fires 2 additional Arctic Beams within 10m of the last target hit.",
+          "description": "Shoot freezing cold energy out in front of you, damaging targets and progressively increasing your damage and reducing their movement and fire rate the longer you sustain the beam on them. You have reduced move speed while using Arctic Beam. The beam may also claim Souls.\nApply an escalating slow\n-20.0% to Fire Rate and Move Speed\n+20.0 DPS and increased Spirit Scaling\n-13s Cooldown and Fires 2 additional Arctic Beams within 10m of the last target hit.",
           "descriptionRu": "Кельвин стреляет перед собой лучом леденящей энергии, которая наносит урон, а также замедляет и снижает скорострельность целей пропорционально длительности их нахождения под лучом. Во время использования умения у героя снижается скорость передвижения. С помощью луча можно собирать шары с душами.\nУсиливающееся замедление\n-20.0% от скорострельности и скорости передвижения\n+20.0 ед. к урону в секунду и увеличенный множитель спиритической мощи\n-13 сек. от перезарядки; герой стреляет 2 доп. лучами в радиусе 10 м от последней поражённой цели",
           "properties": {
             "AbilityCooldown": {
@@ -15849,6 +15849,9 @@
                 "stat_scale": 0.32
               }
             },
+            "MinEffectivenessPercent": {
+              "value": "25"
+            },
             "TickRate": {
               "value": "0.1"
             },
@@ -15867,9 +15870,6 @@
             },
             "CameraDistance": {
               "value": "250"
-            },
-            "MinSlowPercent": {
-              "value": "24"
             },
             "MaxSlowPercent": {
               "value": "16",
@@ -16935,7 +16935,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -18774,7 +18774,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -20467,7 +20467,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 63.0,
         "heavy_melee_damage": 116,
-        "max_health": 805,
+        "max_health": 830,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -20502,7 +20502,7 @@
       "weapon": {
         "name": "Humble Pie",
         "can_zoom": true,
-        "bullet_damage": 4.98,
+        "bullet_damage": 5.18,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -20565,10 +20565,10 @@
         "shots_per_second_with_reload": 8.104125736738704,
         "bullets_per_second": 11.904761904761903,
         "bullets_per_second_with_reload": 8.104125736738704,
-        "damage_per_second": 59.285714285714285,
-        "damage_per_second_with_reload": 40.358546168958746,
-        "damage_per_shot": 4.98,
-        "damage_per_magazine": 328.68
+        "damage_per_second": 61.66666666666666,
+        "damage_per_second_with_reload": 41.979371316306484,
+        "damage_per_shot": 5.18,
+        "damage_per_magazine": 341.88
       },
       "abilities": [
         {
@@ -22307,7 +22307,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 63.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -22342,7 +22342,7 @@
       "weapon": {
         "name": "Sweetest Lie",
         "can_zoom": true,
-        "bullet_damage": 1.84,
+        "bullet_damage": 1.91,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -22410,10 +22410,10 @@
         "shots_per_second_with_reload": 2.2346368715083798,
         "bullets_per_second": 42.857142857142854,
         "bullets_per_second_with_reload": 20.111731843575416,
-        "damage_per_second": 78.85714285714286,
-        "damage_per_second_with_reload": 37.005586592178766,
-        "damage_per_shot": 16.560000000000002,
-        "damage_per_magazine": 198.72000000000003
+        "damage_per_second": 81.85714285714285,
+        "damage_per_second_with_reload": 38.41340782122904,
+        "damage_per_shot": 17.189999999999998,
+        "damage_per_magazine": 206.27999999999997
       },
       "abilities": [
         {
@@ -23934,7 +23934,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -23969,7 +23969,7 @@
       "weapon": {
         "name": "The Mourning Comes",
         "can_zoom": true,
-        "bullet_damage": 23.51,
+        "bullet_damage": 24.45,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -24035,10 +24035,10 @@
         "shots_per_second_with_reload": 1.328125,
         "bullets_per_second": 1.6666666666666667,
         "bullets_per_second_with_reload": 1.328125,
-        "damage_per_second": 39.18333333333334,
-        "damage_per_second_with_reload": 31.224218750000002,
-        "damage_per_shot": 23.51,
-        "damage_per_magazine": 399.67
+        "damage_per_second": 40.75,
+        "damage_per_second_with_reload": 32.47265625,
+        "damage_per_shot": 24.45,
+        "damage_per_magazine": 415.65
       },
       "abilities": [
         {
@@ -25554,7 +25554,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 855,
+        "max_health": 880,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -25589,7 +25589,7 @@
       "weapon": {
         "name": "Yellow Canary",
         "can_zoom": true,
-        "bullet_damage": 2.82,
+        "bullet_damage": 2.93,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -25656,10 +25656,10 @@
         "shots_per_second_with_reload": 3.207184092366902,
         "bullets_per_second": 21.164021164021165,
         "bullets_per_second_with_reload": 12.828736369467608,
-        "damage_per_second": 59.682539682539684,
-        "damage_per_second_with_reload": 36.17703656189865,
-        "damage_per_shot": 11.28,
-        "damage_per_magazine": 282.0
+        "damage_per_second": 62.01058201058201,
+        "damage_per_second_with_reload": 37.588197562540095,
+        "damage_per_shot": 11.72,
+        "damage_per_magazine": 293.0
       },
       "abilities": [
         {
@@ -27376,7 +27376,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 760,
+        "max_health": 785,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -27411,7 +27411,7 @@
       "weapon": {
         "name": "Busted Flush",
         "can_zoom": false,
-        "bullet_damage": 4.8,
+        "bullet_damage": 4.99,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -27479,10 +27479,10 @@
         "shots_per_second_with_reload": 1.167883211678832,
         "bullets_per_second": 10.884353741496598,
         "bullets_per_second_with_reload": 7.007299270072992,
-        "damage_per_second": 52.24489795918367,
-        "damage_per_second_with_reload": 33.63503649635036,
-        "damage_per_shot": 28.799999999999997,
-        "damage_per_magazine": 288.0
+        "damage_per_second": 54.31292517006803,
+        "damage_per_second_with_reload": 34.96642335766423,
+        "damage_per_shot": 29.94,
+        "damage_per_magazine": 299.40000000000003
       },
       "abilities": [
         {
@@ -28976,7 +28976,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 690,
+        "max_health": 715,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -29011,7 +29011,7 @@
       "weapon": {
         "name": "Protector's Hand",
         "can_zoom": true,
-        "bullet_damage": 4.45,
+        "bullet_damage": 4.63,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -29079,10 +29079,10 @@
         "shots_per_second_with_reload": 6.445941986522121,
         "bullets_per_second": 13.60544217687075,
         "bullets_per_second_with_reload": 6.445941986522121,
-        "damage_per_second": 60.544217687074834,
-        "damage_per_second_with_reload": 28.684441840023442,
-        "damage_per_shot": 4.45,
-        "damage_per_magazine": 146.85
+        "damage_per_second": 62.993197278911566,
+        "damage_per_second_with_reload": 29.844711397597422,
+        "damage_per_shot": 4.63,
+        "damage_per_magazine": 152.79
       },
       "abilities": [
         {
@@ -30865,14 +30865,14 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 740,
+        "max_health": 765,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
         "proc_build_up_rate_scale": 1,
         "stamina": 3,
         "base_health_regen": 2.0,
-        "stamina_regen_per_second": 0.222222,
+        "stamina_regen_per_second": 0.190476,
         "ability_resource_max": 0,
         "ability_resource_regen_per_second": 0,
         "crit_damage_received_scale": 1.0,
@@ -31446,8 +31446,8 @@
           "slot": "signature4",
           "name": "Last Stand",
           "nameRu": "Последний бой",
-          "description": "After charging for 2s, release pulses that damage enemies and heal you based on the damage done.\nWhile channeling Last Stand you have greatly increased bullet and spirit resist.\nImmune to fear while Last Stand is active.\nEmit pulses that steal health from enemies\n+50.0 DPS\n-40.0s Cooldown\n+4s Duration\nUnstoppable and +30% Resists while channeling",
-          "descriptionRu": "После подготовки в 2 сек. Дозорный выпускает импульсы, которые наносят урон врагам и лечат его пропорционально нанесённому урону.\nВо время использования этого умения ваша сопротивляемость пулям и спиритизму значительно увеличивается.\nПока умение активно, Дозорный невосприимчив к страху.\nИмпульсы, отнимающие здоровье у врагов\n+50.0 ед. к урону в секунду\n-40.0 сек. от перезарядки\n+4 сек. к длительности\nНеудержимость и +30% к сопротивляемостям на время применения",
+          "description": "After charging for 2s, release pulses that damage enemies and heal you based on the damage done.\nWhile channeling Last Stand you have greatly increased bullet and spirit resist.\nImmune to fear while Last Stand is active.\nEmit pulses that steal health from enemies\n+40.0 DPS\n-40.0s Cooldown\n+20% Hero Lifesteal\n+4s Duration\nUnstoppable and +30% Resists while channeling",
+          "descriptionRu": "После подготовки в 2 сек. Дозорный выпускает импульсы, которые наносят урон врагам и лечат его пропорционально нанесённому урону.\nВо время использования этого умения ваша сопротивляемость пулям и спиритизму значительно увеличивается.\nПока умение активно, Дозорный невосприимчив к страху.\nИмпульсы, отнимающие здоровье у врагов\n+40.0 ед. к урону в секунду\n-40.0 сек. от перезарядки\n+4 сек. к длительности\nНеудержимость и +30% к сопротивляемостям на время применения",
           "properties": {
             "AbilityCooldown": {
               "value": 180.0,
@@ -31545,7 +31545,7 @@
               "postfix": "s"
             },
             "PulseDPS": {
-              "value": 70.0,
+              "value": 65.0,
               "label": "DPS",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -31555,7 +31555,7 @@
               }
             },
             "Radius": {
-              "value": "12m",
+              "value": "11m",
               "label": "Radius",
               "postfix": "m",
               "scale_function": {
@@ -31565,7 +31565,7 @@
               }
             },
             "HealthStealPctHero": {
-              "value": "90",
+              "value": "70",
               "label": "Hero Lifesteal",
               "postfix": "%",
               "scale_function": {
@@ -32377,7 +32377,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 55.0,
         "heavy_melee_damage": 128,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -32412,7 +32412,7 @@
       "weapon": {
         "name": "Sister's Lament",
         "can_zoom": false,
-        "bullet_damage": 5.31,
+        "bullet_damage": 5.52,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -32476,10 +32476,10 @@
         "shots_per_second_with_reload": 1.5515903801396431,
         "bullets_per_second": 11.904761904761905,
         "bullets_per_second_with_reload": 7.757951900698216,
-        "damage_per_second": 63.21428571428571,
-        "damage_per_second_with_reload": 41.19472459270752,
-        "damage_per_shot": 26.549999999999997,
-        "damage_per_magazine": 318.59999999999997
+        "damage_per_second": 65.71428571428571,
+        "damage_per_second_with_reload": 42.82389449185415,
+        "damage_per_shot": 27.599999999999998,
+        "damage_per_magazine": 331.2
       },
       "abilities": [
         {
@@ -34002,7 +34002,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -34038,7 +34038,7 @@
       "weapon": {
         "name": "Tale of The Tape",
         "can_zoom": true,
-        "bullet_damage": 8.46,
+        "bullet_damage": 8.8,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -34104,10 +34104,10 @@
         "shots_per_second_with_reload": 3.9647275958712145,
         "bullets_per_second": 5.830903790087464,
         "bullets_per_second_with_reload": 3.9647275958712145,
-        "damage_per_second": 49.32944606413995,
-        "damage_per_second_with_reload": 33.54159546107048,
-        "damage_per_shot": 8.46,
-        "damage_per_magazine": 245.34000000000003
+        "damage_per_second": 51.311953352769684,
+        "damage_per_second_with_reload": 34.88960284366669,
+        "damage_per_shot": 8.8,
+        "damage_per_magazine": 255.20000000000002
       },
       "abilities": [
         {
@@ -35786,7 +35786,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 63.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -35821,7 +35821,7 @@
       "weapon": {
         "name": "Deep Sea Interpreter",
         "can_zoom": false,
-        "bullet_damage": 10.34,
+        "bullet_damage": 10.75,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -35888,10 +35888,10 @@
         "shots_per_second_with_reload": 2.8776978417266186,
         "bullets_per_second": 4.761904761904762,
         "bullets_per_second_with_reload": 2.8776978417266186,
-        "damage_per_second": 49.238095238095234,
-        "damage_per_second_with_reload": 29.755395683453237,
-        "damage_per_shot": 10.34,
-        "damage_per_magazine": 206.8
+        "damage_per_second": 51.19047619047619,
+        "damage_per_second_with_reload": 30.93525179856115,
+        "damage_per_shot": 10.75,
+        "damage_per_magazine": 215.0
       },
       "abilities": [
         {
@@ -37491,7 +37491,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 60.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -37527,7 +37527,7 @@
       "weapon": {
         "name": "The Black Sheep",
         "can_zoom": true,
-        "bullet_damage": 4.28,
+        "bullet_damage": 4.45,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -37593,10 +37593,10 @@
         "shots_per_second_with_reload": 1.2436404748445449,
         "bullets_per_second": 13.333333333333332,
         "bullets_per_second_with_reload": 8.705483323911814,
-        "damage_per_second": 57.06666666666666,
-        "damage_per_second_with_reload": 37.25946862634257,
-        "damage_per_shot": 29.96,
-        "damage_per_magazine": 329.56
+        "damage_per_second": 59.33333333333333,
+        "damage_per_second_with_reload": 38.739400791407576,
+        "damage_per_shot": 31.150000000000002,
+        "damage_per_magazine": 342.65000000000003
       },
       "abilities": [
         {
@@ -39037,7 +39037,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -39072,7 +39072,7 @@
       "weapon": {
         "name": "Promises Kept",
         "can_zoom": true,
-        "bullet_damage": 14.8,
+        "bullet_damage": 15.39,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -39139,10 +39139,10 @@
         "shots_per_second_with_reload": 1.8327605956471935,
         "bullets_per_second": 2.7210884353741496,
         "bullets_per_second_with_reload": 1.8327605956471935,
-        "damage_per_second": 40.27210884353742,
-        "damage_per_second_with_reload": 27.124856815578465,
-        "damage_per_shot": 14.8,
-        "damage_per_magazine": 236.8
+        "damage_per_second": 41.87755102040816,
+        "damage_per_second_with_reload": 28.20618556701031,
+        "damage_per_shot": 15.39,
+        "damage_per_magazine": 246.24
       },
       "abilities": [
         {
@@ -40593,7 +40593,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -42129,7 +42129,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -42164,7 +42164,7 @@
       "weapon": {
         "name": "The Prestige",
         "can_zoom": true,
-        "bullet_damage": 16.5,
+        "bullet_damage": 17.16,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -42232,10 +42232,10 @@
         "shots_per_second_with_reload": 1.8768328445747804,
         "bullets_per_second": 2.7210884353741496,
         "bullets_per_second_with_reload": 1.8768328445747804,
-        "damage_per_second": 44.89795918367347,
-        "damage_per_second_with_reload": 30.967741935483875,
-        "damage_per_shot": 16.5,
-        "damage_per_magazine": 264.0
+        "damage_per_second": 46.69387755102041,
+        "damage_per_second_with_reload": 32.20645161290323,
+        "damage_per_shot": 17.16,
+        "damage_per_magazine": 274.56
       },
       "abilities": [
         {
@@ -43781,7 +43781,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 605,
+        "max_health": 630,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -43816,7 +43816,7 @@
       "weapon": {
         "name": "New Money",
         "can_zoom": true,
-        "bullet_damage": 7.31,
+        "bullet_damage": 7.6,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -43888,10 +43888,10 @@
         "shots_per_second_with_reload": 2.4125452352231602,
         "bullets_per_second": 3.9682539682539684,
         "bullets_per_second_with_reload": 2.4125452352231602,
-        "damage_per_second": 29.007936507936506,
-        "damage_per_second_with_reload": 17.6357056694813,
-        "damage_per_shot": 7.31,
-        "damage_per_magazine": 87.72
+        "damage_per_second": 30.158730158730158,
+        "damage_per_second_with_reload": 18.33534378769602,
+        "damage_per_shot": 7.6,
+        "damage_per_magazine": 91.19999999999999
       },
       "abilities": [
         {
@@ -45764,7 +45764,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 51.5,
         "heavy_melee_damage": 120,
-        "max_health": 690,
+        "max_health": 715,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -45799,7 +45799,7 @@
       "weapon": {
         "name": "Crimson Grasp",
         "can_zoom": true,
-        "bullet_damage": 20.1,
+        "bullet_damage": 20.9,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 0.054,
@@ -45863,10 +45863,10 @@
         "shots_per_second_with_reload": 1.5026296018031555,
         "bullets_per_second": 6.802721088435375,
         "bullets_per_second_with_reload": 4.507888805409467,
-        "damage_per_second": 136.73469387755105,
-        "damage_per_second_with_reload": 90.60856498873028,
-        "damage_per_shot": 60.300000000000004,
-        "damage_per_magazine": 723.6
+        "damage_per_second": 142.1768707482993,
+        "damage_per_second_with_reload": 94.21487603305785,
+        "damage_per_shot": 62.699999999999996,
+        "damage_per_magazine": 752.4
       },
       "abilities": [
         {
@@ -47408,7 +47408,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 125,
-        "max_health": 750,
+        "max_health": 775,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -49188,7 +49188,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 735,
+        "max_health": 760,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -49224,7 +49224,7 @@
       "weapon": {
         "name": "Memento Mori",
         "can_zoom": true,
-        "bullet_damage": 12.0,
+        "bullet_damage": 12.48,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -49297,10 +49297,10 @@
         "shots_per_second_with_reload": 3.2423669278573355,
         "bullets_per_second": 5.05050505050505,
         "bullets_per_second_with_reload": 3.2423669278573355,
-        "damage_per_second": 60.6060606060606,
-        "damage_per_second_with_reload": 38.90840313428802,
-        "damage_per_shot": 12.0,
-        "damage_per_magazine": 288.0
+        "damage_per_second": 63.03030303030303,
+        "damage_per_second_with_reload": 40.464739259659545,
+        "damage_per_shot": 12.48,
+        "damage_per_magazine": 299.52
       },
       "abilities": [
         {
@@ -50930,7 +50930,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 42.0,
         "heavy_melee_damage": 120,
-        "max_health": 625,
+        "max_health": 650,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -50965,7 +50965,7 @@
       "weapon": {
         "name": "Chapter's End",
         "can_zoom": true,
-        "bullet_damage": 32.0,
+        "bullet_damage": 33.28,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 1.5,
@@ -51034,10 +51034,10 @@
         "shots_per_second_with_reload": 1.435897435897436,
         "bullets_per_second": 2.0,
         "bullets_per_second_with_reload": 1.435897435897436,
-        "damage_per_second": 64.0,
-        "damage_per_second_with_reload": 45.94871794871795,
-        "damage_per_shot": 32.0,
-        "damage_per_magazine": 448.0
+        "damage_per_second": 66.56,
+        "damage_per_second_with_reload": 47.78666666666667,
+        "damage_per_shot": 33.28,
+        "damage_per_magazine": 465.92
       },
       "abilities": [
         {
@@ -52677,7 +52677,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 690,
+        "max_health": 715,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -52712,7 +52712,7 @@
       "weapon": {
         "name": "Service With A Smile",
         "can_zoom": true,
-        "bullet_damage": 24.0,
+        "bullet_damage": 24.96,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -52780,10 +52780,10 @@
         "shots_per_second_with_reload": 1.0403120936280885,
         "bullets_per_second": 1.5873015873015872,
         "bullets_per_second_with_reload": 1.0403120936280885,
-        "damage_per_second": 38.095238095238095,
-        "damage_per_second_with_reload": 24.967490247074124,
-        "damage_per_shot": 24.0,
-        "damage_per_magazine": 192.0
+        "damage_per_second": 39.61904761904762,
+        "damage_per_second_with_reload": 25.96618985695709,
+        "damage_per_shot": 24.96,
+        "damage_per_magazine": 199.68
       },
       "abilities": [
         {
@@ -54496,7 +54496,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 750,
+        "max_health": 775,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -54531,7 +54531,7 @@
       "weapon": {
         "name": "Biquette",
         "can_zoom": true,
-        "bullet_damage": 6.3,
+        "bullet_damage": 6.55,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -54600,10 +54600,10 @@
         "shots_per_second_with_reload": 5.263157894736842,
         "bullets_per_second": 11.76470588235294,
         "bullets_per_second_with_reload": 5.263157894736842,
-        "damage_per_second": 74.11764705882352,
-        "damage_per_second_with_reload": 33.1578947368421,
-        "damage_per_shot": 6.3,
-        "damage_per_magazine": 189.0
+        "damage_per_second": 77.05882352941175,
+        "damage_per_second_with_reload": 34.47368421052631,
+        "damage_per_shot": 6.55,
+        "damage_per_magazine": 196.5
       },
       "abilities": [
         {
@@ -56656,7 +56656,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -56691,7 +56691,7 @@
       "weapon": {
         "name": "The Teacher",
         "can_zoom": true,
-        "bullet_damage": 3.6,
+        "bullet_damage": 3.74,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -56787,10 +56787,10 @@
         "shots_per_second_with_reload": 5.442176870748299,
         "bullets_per_second": 9.30232558139535,
         "bullets_per_second_with_reload": 5.442176870748299,
-        "damage_per_second": 33.48837209302326,
-        "damage_per_second_with_reload": 19.591836734693878,
-        "damage_per_shot": 3.6,
-        "damage_per_magazine": 144.0
+        "damage_per_second": 34.79069767441861,
+        "damage_per_second_with_reload": 20.35374149659864,
+        "damage_per_shot": 3.74,
+        "damage_per_magazine": 149.60000000000002
       },
       "abilities": [
         {
@@ -59055,7 +59055,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 63.0,
         "heavy_melee_damage": 116,
-        "max_health": 705,
+        "max_health": 730,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -59090,7 +59090,7 @@
       "weapon": {
         "name": "Pride of Ixia",
         "can_zoom": true,
-        "bullet_damage": 18.5,
+        "bullet_damage": 19.24,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 1.0,
@@ -59182,10 +59182,10 @@
         "shots_per_second_with_reload": 1.775147928994083,
         "bullets_per_second": 2.6315789473684212,
         "bullets_per_second_with_reload": 1.775147928994083,
-        "damage_per_second": 48.684210526315795,
-        "damage_per_second_with_reload": 32.84023668639053,
-        "damage_per_shot": 18.5,
-        "damage_per_magazine": 277.5
+        "damage_per_second": 50.63157894736842,
+        "damage_per_second_with_reload": 34.15384615384615,
+        "damage_per_shot": 19.24,
+        "damage_per_magazine": 288.59999999999997
       },
       "abilities": [
         {
@@ -61016,7 +61016,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -61051,7 +61051,7 @@
       "weapon": {
         "name": "Chimera Peace Bringer",
         "can_zoom": true,
-        "bullet_damage": 15.0,
+        "bullet_damage": 15.6,
         "bullet_gravity_scale": 0.05,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -61147,10 +61147,10 @@
         "shots_per_second_with_reload": 2.014388489208633,
         "bullets_per_second": 4.0,
         "bullets_per_second_with_reload": 2.014388489208633,
-        "damage_per_second": 60.0,
-        "damage_per_second_with_reload": 30.215827338129493,
-        "damage_per_shot": 15.0,
-        "damage_per_magazine": 210.0
+        "damage_per_second": 62.4,
+        "damage_per_second_with_reload": 31.424460431654673,
+        "damage_per_shot": 15.6,
+        "damage_per_magazine": 218.4
       },
       "abilities": [
         {
@@ -62776,7 +62776,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 58.0,
         "heavy_melee_damage": 116,
-        "max_health": 625,
+        "max_health": 650,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -62811,7 +62811,7 @@
       "weapon": {
         "name": "Gun Damage",
         "can_zoom": true,
-        "bullet_damage": 16.0,
+        "bullet_damage": 16.64,
         "bullet_gravity_scale": 0.8,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -62874,10 +62874,10 @@
         "shots_per_second_with_reload": 2.3090586145648313,
         "bullets_per_second": 3.846153846153846,
         "bullets_per_second_with_reload": 2.3090586145648313,
-        "damage_per_second": 61.53846153846153,
-        "damage_per_second_with_reload": 36.9449378330373,
-        "damage_per_shot": 16.0,
-        "damage_per_magazine": 208.0
+        "damage_per_second": 64.0,
+        "damage_per_second_with_reload": 38.42273534635879,
+        "damage_per_shot": 16.64,
+        "damage_per_magazine": 216.32
       },
       "abilities": [
         {
@@ -64707,7 +64707,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 760,
+        "max_health": 785,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -64742,7 +64742,7 @@
       "weapon": {
         "name": "Hair of the Dog",
         "can_zoom": true,
-        "bullet_damage": 5.1,
+        "bullet_damage": 5.3,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -64842,10 +64842,10 @@
         "shots_per_second_with_reload": 1.0769230769230769,
         "bullets_per_second": 8.23529411764706,
         "bullets_per_second_with_reload": 7.538461538461538,
-        "damage_per_second": 42.0,
-        "damage_per_second_with_reload": 38.44615384615384,
-        "damage_per_shot": 35.699999999999996,
-        "damage_per_magazine": 249.89999999999998
+        "damage_per_second": 43.64705882352941,
+        "damage_per_second_with_reload": 39.95384615384615,
+        "damage_per_shot": 37.1,
+        "damage_per_magazine": 259.7
       },
       "abilities": [
         {
@@ -66562,7 +66562,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 630,
+        "max_health": 655,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -66597,7 +66597,7 @@
       "weapon": {
         "name": "Carny Life",
         "can_zoom": true,
-        "bullet_damage": 18.0,
+        "bullet_damage": 18.72,
         "bullet_gravity_scale": 0.2,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 5.0,
@@ -66665,10 +66665,10 @@
         "shots_per_second_with_reload": 1.1611030478955007,
         "bullets_per_second": 1.7241379310344829,
         "bullets_per_second_with_reload": 1.1611030478955007,
-        "damage_per_second": 31.03448275862069,
-        "damage_per_second_with_reload": 20.899854862119014,
-        "damage_per_shot": 18.0,
-        "damage_per_magazine": 144.0
+        "damage_per_second": 32.275862068965516,
+        "damage_per_second_with_reload": 21.735849056603772,
+        "damage_per_shot": 18.72,
+        "damage_per_magazine": 149.76
       },
       "abilities": [
         {
@@ -68131,7 +68131,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 735,
+        "max_health": 760,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -69692,7 +69692,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -69727,7 +69727,7 @@
       "weapon": {
         "name": "Alekhine's Gun",
         "can_zoom": false,
-        "bullet_damage": 25.0,
+        "bullet_damage": 26.0,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -69795,10 +69795,10 @@
         "shots_per_second_with_reload": 1.103448275862069,
         "bullets_per_second": 2.0,
         "bullets_per_second_with_reload": 1.103448275862069,
-        "damage_per_second": 50.0,
-        "damage_per_second_with_reload": 27.586206896551722,
-        "damage_per_shot": 25.0,
-        "damage_per_magazine": 200.0
+        "damage_per_second": 52.0,
+        "damage_per_second_with_reload": 28.689655172413794,
+        "damage_per_shot": 26.0,
+        "damage_per_magazine": 208.0
       },
       "abilities": [
         {
@@ -71720,7 +71720,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 650,
+        "max_health": 675,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -71755,7 +71755,7 @@
       "weapon": {
         "name": "Creative Solutions",
         "can_zoom": false,
-        "bullet_damage": 30.0,
+        "bullet_damage": 31.2,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -71852,10 +71852,10 @@
         "shots_per_second_with_reload": 1.1811023622047245,
         "bullets_per_second": 1.5384615384615383,
         "bullets_per_second_with_reload": 1.1811023622047245,
-        "damage_per_second": 46.153846153846146,
-        "damage_per_second_with_reload": 35.43307086614173,
-        "damage_per_shot": 30.0,
-        "damage_per_magazine": 450.0
+        "damage_per_second": 47.99999999999999,
+        "damage_per_second_with_reload": 36.85039370078741,
+        "damage_per_shot": 31.2,
+        "damage_per_magazine": 468.0
       },
       "abilities": [
         {
@@ -73601,7 +73601,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 670,
+        "max_health": 695,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -73636,7 +73636,7 @@
       "weapon": {
         "name": "Code Blue",
         "can_zoom": true,
-        "bullet_damage": 14.442,
+        "bullet_damage": 15.02,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -73704,10 +73704,10 @@
         "shots_per_second_with_reload": 1.7377567140600316,
         "bullets_per_second": 2.6315789473684212,
         "bullets_per_second_with_reload": 1.7377567140600316,
-        "damage_per_second": 38.00526315789474,
-        "damage_per_second_with_reload": 25.096682464454975,
-        "damage_per_shot": 14.442,
-        "damage_per_magazine": 158.862
+        "damage_per_second": 39.526315789473685,
+        "damage_per_second_with_reload": 26.101105845181674,
+        "damage_per_shot": 15.02,
+        "damage_per_magazine": 165.22
       },
       "abilities": [
         {
@@ -75771,7 +75771,7 @@
         "move_acceleration": 4.0,
         "light_melee_damage": 50.0,
         "heavy_melee_damage": 116,
-        "max_health": 715,
+        "max_health": 740,
         "weapon_power": 0,
         "reload_speed": 1,
         "weapon_power_scale": 1,
@@ -75808,7 +75808,7 @@
       "weapon": {
         "name": "Bunko-Night Special",
         "can_zoom": true,
-        "bullet_damage": 8.8,
+        "bullet_damage": 9.15,
         "bullet_gravity_scale": 0.0,
         "bullet_inherit_shooter_velocity_scale": 0.0,
         "bullet_lifetime": 2.0,
@@ -75876,10 +75876,10 @@
         "shots_per_second_with_reload": 2.0270270270270268,
         "bullets_per_second": 9.67741935483871,
         "bullets_per_second_with_reload": 6.081081081081081,
-        "damage_per_second": 85.16129032258065,
-        "damage_per_second_with_reload": 53.513513513513516,
-        "damage_per_shot": 26.400000000000002,
-        "damage_per_magazine": 396.00000000000006
+        "damage_per_second": 88.5483870967742,
+        "damage_per_second_with_reload": 55.64189189189189,
+        "damage_per_shot": 27.450000000000003,
+        "damage_per_magazine": 411.75000000000006
       },
       "abilities": [
         {
@@ -76082,7 +76082,7 @@
           "slot": "signature2",
           "name": "Granny Long Legs",
           "nameRu": "Длинноногая бабуся",
-          "description": "Your bench's legs extend, granting bonus move speed, higher jumps, Debuff Resistance and Melee Resistance.\nLight Melee: Perform a kick that knocks enemies back.\nHeavy Melee: Perform a ground pound that applies knockup, slow, and deals spirit damage.\nHold Crouch / slide to charge a high jump, release to jump.\nGranny Long Legs: jump high and kick anyone nearby with spirit-charged legs.\n+2.5m Move Speed\n-7.0s Cooldown\n+15% Resists\n+50% Melee Lifesteal",
+          "description": "Your bench's legs extend, granting bonus move speed, higher jumps, Debuff Resistance and Melee Resistance.\nLight Melee: Perform a kick that knocks enemies back and deals spirit damage.\nHeavy Melee: Perform a ground pound that applies knockup, slow, and deals spirit damage.\nHold Crouch / slide to charge a high jump, release to jump.\nGranny Long Legs: jump high and kick anyone nearby with spirit-charged legs.\n+2.5m Move Speed\n-7.0s Cooldown\n+15% Resists\n+50% Melee Lifesteal",
           "descriptionRu": "Скамья поднимается в полный рост и даёт увеличенную скорость передвижения, более высокие прыжки, а также сопротивляемость отрицательным эффектам и атакам ближнего боя.\nЛёгкий удар: скамья пинает врагов, отбрасывая их.\nТяжёлый удар: скамья обрушивается на землю, накладывая подбрасывание и замедление, а также наносит спиритический урон.\nУдерживайте Приседание/скольжение , чтобы подготовиться к высокому прыжку, и отпустите, чтобы прыгнуть.\n«Длинноногая бабуся»: Буся высоко подпрыгивает и пинает врагов поблизости ногами, заряженными спиритической мощью.\n+2.5 м/c к скорости передвижения\n-7.0 сек. от перезарядки\n+15% к сопротивляемостям\n+50% к краже здоровья в ближнем бою",
           "properties": {
             "AbilityCooldown": {
@@ -76194,13 +76194,13 @@
               "value": "3.5m"
             },
             "MeleeSpiritDamage": {
-              "value": "0",
+              "value": "26",
               "label": "Light Melee Spirit Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "MeleeSpiritDamage_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0.32
               }
             },
             "HeavyMeleeSpiritDamage": {

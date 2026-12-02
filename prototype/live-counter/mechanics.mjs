@@ -21,6 +21,11 @@ export const MODEL_COVERAGE = {
   ],
 };
 
+// Panorama's embedded V8 can lack a working ICU collator.
+export function compareKeys(a, b) {
+  return a === b ? 0 : a < b ? -1 : 1;
+}
+
 export function propertyNumber(item, name, fallback = undefined) {
   const raw = item?.properties?.[name]?.value;
   if (typeof raw !== 'number' && typeof raw !== 'string') return fallback;
@@ -29,7 +34,12 @@ export function propertyNumber(item, name, fallback = undefined) {
 }
 
 export function baseItemEffect(item) {
-  return {key: item.key, name: item.name, passive: {health: propertyNumber(item, 'BonusHealth', 0), resistances: {}}};
+  const intrinsic = (key) => item.properties?.[key]?.tooltip_section === 'innate' ? propertyNumber(item, key, 0) : 0;
+  const resistances = Object.fromEntries([['bullet','BulletResist'],['spirit','TechResist'],['melee','MeleeResistPercent']]
+    .map(([channel, key]) => [channel, intrinsic(key) / 100]));
+  const health = item.properties?.BonusHealth?.tooltip_section === 'active' ? 0 : propertyNumber(item, 'BonusHealth', 0);
+  return {key:item.key, name:item.name, passive:{health, resistances,
+    statusResistance:intrinsic('StatusResistancePercent') / 100, regen:intrinsic('BonusHealthRegen')}};
 }
 
 /**
@@ -51,7 +61,19 @@ const catalogRules = Object.freeze({
   upgrade_greater_withering_whip: 'Disarming Hex', upgrade_banshee_slugs: 'Crippling Headshot',
   upgrade_siphon_bullets: 'Siphon Bullets',
   upgrade_toxic_bullets: 'Toxic Bullets', upgrade_inhibitor: 'Inhibitor',
+  upgrade_spirit_burn: 'Spirit Burn',
+  upgrade_deflecting_armor: 'Plated Armor', upgrade_withering_whip: 'Rusted Barrel',
+  upgrade_suppressor: 'Suppressor', upgrade_bullet_armor_reduction_aura: "Hunter's Aura",
+  upgrade_magic_shield: "Enchanter's Emblem", upgrade_targeted_silence: 'Silence Wave',
+  upgrade_glitch: 'Cursed Relic', upgrade_proc_silence: 'Silencer',
+  upgrade_reinforcing_casings: 'Escalating Resilience',
+  upgrade_aprounds: 'Armor Piercer', upgrade_grit: 'Grit', upgrade_guardian_ward: 'Guardian Ward',
+  upgrade_colossus: 'Colossus', upgrade_warp_stone: 'Warp Stone', upgrade_aoe_root: 'Vortex Web',
+  upgrade_spirit_sap: 'Spirit Sap', upgrade_spirit_snatch: 'Spirit Snatch',
 });
+
+// VData m_mapProjectileInfos speed in Source units/sec, verified on 6860 and 6890.
+const projectileSpeed = {silenceWave:2200 * .0254, cursedRelic:1600 * .0254, vortexWeb:2400 * .0254};
 
 export const supportedItemNames = Object.freeze(Object.values(catalogRules));
 
@@ -83,6 +105,23 @@ export function itemEffects(item) {
     'Siphon Bullets': ['BulletResist', 'HealthStealPctHero', 'ProcCooldown', 'StealDuration'],
     'Toxic Bullets': ['BuildUpPerShot', 'BuildUpDuration', 'DotHealthPercent', 'DotDuration', 'HealAmpReceivePenaltyPercent'],
     'Inhibitor': ['BuildUpPerShot', 'BuildUpDuration', 'DebuffDuration', 'OutgoingDamagePenaltyPercent', 'HealAmpReceivePenaltyPercent'],
+    'Spirit Burn': ['DamageThreshold', 'ExplosionDamage', 'DPS', 'DebuffDuration', 'HealAmpReceivePenaltyPercent', 'ImmunityDuration'],
+    'Plated Armor': ['DeflectionPercent','BulletProcDeflectionPercent'],
+    'Rusted Barrel': ['AbilityCooldown','AbilityDuration','AbilityCastRange','FireRateSlow','BulletArmorReduction'],
+    'Suppressor': ['AbilityDuration','FireRateSlow','BulletResist'],
+    "Hunter's Aura": ['Radius','FireRateSlow','BulletArmorReduction'],
+    "Enchanter's Emblem": ['TechResist'],
+    'Silence Wave': ['AbilityCooldown','AbilityDuration','AbilityCastRange','Damage'],
+    'Cursed Relic': ['AbilityCooldown','AbilityDuration','AbilityCastRange','OutgoingDamagePenaltyPercent'],
+    'Silencer': ['TechResist','TechDamageReduction','SilenceDuration','DebuffDuration','ImmunityDuration','BuildUpPerShot','BuildUpDuration'],
+    'Escalating Resilience': ['MaxArmorStacks','BulletResistPerStack','BulletResistDuration'],
+    'Armor Piercer': ['ProcChance'], 'Grit': ['AbilityCooldown','CombatBarrier','BarrierDuration'],
+    'Guardian Ward': ['AbilityCooldown','AbilityCastRange','GuardianWardCombatBarrier','BuffDuration','CooldownReductionPctOnOthers'],
+    'Colossus': ['AbilityCooldown','AbilityDuration','BuffBulletResist','BuffTechResist','BonusBaseHealth','BonusMeleeDamagePercent'],
+    'Warp Stone': ['AbilityCooldown','CasterBuffDuration','BulletResist'],
+    'Vortex Web': ['AbilityCooldown','AbilityDuration','AbilityCastRange','TetherDuration'],
+    'Spirit Sap': ['AbilityCooldown','AbilityDuration','AbilityCastRange','MagicResistReduction','TechPowerReduction'],
+    'Spirit Snatch': ['AbilityCooldown','AbilityDuration','SpiritDamage','TechArmorDamageReduction','TechArmorGain','TechPowerReduction','TechPowerGain'],
   };
   if (required[rule].some(key => propertyNumber(item, key) === undefined)) return null;
   const n = (key, fallback) => propertyNumber(item, key, fallback);
@@ -235,6 +274,90 @@ export function itemEffects(item) {
       effect.limitations.push('Buildup uses the weapon cadence, reloads and estimated effective hits during each contact window. Enemy dispels and enhanced rounds are omitted.');
       break;
     }
+    case 'Spirit Burn':
+      effect.offense = {kind:'spirit-burn', threshold:n('DamageThreshold'), window:n('DamageThresholdDuration', 5),
+        duration:n('DebuffDuration'), immunity:n('ImmunityDuration'), tickInterval:n('TickRate', .5),
+        explosion:n('ExplosionDamage'), damagePerSecond:n('DPS'), reduction:Math.abs(ratio('HealAmpReceivePenaltyPercent'))};
+      effect.limitations.push('Uses effective Spirit damage per target. The explosion is credited only to the struck target. Enemy dispels and nearby splash are omitted.');
+      break;
+    case 'Plated Armor':
+      effect.defense = {kind:'bullet-deflection', bullet:ratio('DeflectionPercent'), proc:ratio('BulletProcDeflectionPercent')};
+      effect.limitations.push('Uses expected protection for aggregated shots; individual contact rolls only for explicit packets. Unidentified on-hit effects are omitted.');
+      break;
+    case 'Rusted Barrel':
+    case 'Suppressor':
+      if (rule === 'Suppressor') resist('bullet', 'BulletResist');
+      effect.offense = rule === 'Suppressor' ? {kind:'fire-slow-on-spirit', duration:n('AbilityDuration'), fireSlow:ratio('FireRateSlow')} :
+        {...active('fire-slow'), fireSlow:ratio('FireRateSlow'), bullet:Math.abs(ratio('BulletArmorReduction'))};
+      effect.limitations.push('Models fewer ordinary shots as reduced weapon packets in the contact window. Reload and shot timing are approximated.');
+      break;
+    case "Hunter's Aura":
+      effect.offense = {kind:'fire-slow-aura', range:n('Radius'), fireSlow:ratio('FireRateSlow'),
+        bullet:Math.abs(ratio('BulletArmorReduction')), singleTarget:n('SingleTargetPlayerMultiplier', 1)};
+      effect.limitations.push('Evaluates the aura by per-opponent estimated distance, not tracked positions or exact geometry.');
+      break;
+    case "Enchanter's Emblem":
+      resist('spirit', 'TechResist');
+      effect.limitations.push('Out-of-combat regen, conditional Spirit Power and ability cooldown are omitted.');
+      break;
+    case 'Silence Wave':
+      effect.offense = {...active('silence'), damage:n('Damage'), speed:projectileSpeed.silenceWave};
+      effect.limitations.push('One target and estimated travel distance. Already-started channels are not interrupted.');
+      break;
+    case 'Cursed Relic':
+      effect.offense = {...active('curse'), damagePenalty:Math.abs(ratio('OutgoingDamagePenaltyPercent')), speed:projectileSpeed.cursedRelic};
+      effect.limitations.push('Models interruption, silence, disarm and the caster penalty. Enemy active items and buff removal need explicit combat evidence.');
+      break;
+    case 'Silencer':
+      resist('spirit', 'TechResist');
+      effect.offense = {kind:'contact-buildup', fillSeconds:n('BuildUpPerShot'), decaySeconds:n('BuildUpDuration'), decayDelay:2,
+        duration:n('SilenceDuration'), immunity:n('ImmunityDuration'), spiritDuration:n('DebuffDuration'),
+        spiritPenalty:Math.abs(ratio('TechDamageReduction'))};
+      effect.limitations.push('Separates per-hit Spirit reduction from per-target silence buildup and its immunity.');
+      break;
+    case 'Escalating Resilience':
+      effect.offense = {kind:'bullet-resistance-stacks', duration:n('BulletResistDuration'),
+        maximum:n('MaxArmorStacks'), perStack:ratio('BulletResistPerStack')};
+      effect.limitations.push('Stacks follow estimated bullet contacts and refresh together.');
+      break;
+    case 'Armor Piercer':
+      effect.offense = {kind:'armor-piercer', chance:ratio('ProcChance')};
+      effect.limitations.push('Proc bypasses positive Bullet Resist. Aggregate packets use expected chance, and piercing extra targets is omitted.');
+      break;
+    case 'Grit':
+    case 'Guardian Ward': {
+      const ward = rule === 'Guardian Ward';
+      effect.defense = {...active('ward', n(ward ? 'BuffDuration' : 'BarrierDuration')),
+        shield:n(ward ? 'GuardianWardCombatBarrier' : 'CombatBarrier'),
+        allyRefund:ward ? ratio('CooldownReductionPctOnOthers') : 0};
+      effect.limitations.push('Barrier reacts to a cue or an observed first hit. Movement bonuses are omitted.');
+      break;
+    }
+    case 'Colossus':
+    case 'Warp Stone': {
+      const colossus = rule === 'Colossus';
+      effect.passive.baseHealthRatio = colossus ? ratio('BonusBaseHealth') : 0;
+      effect.defense = {...active('resistance-boost', n(colossus ? 'AbilityDuration' : 'CasterBuffDuration')),
+        bullet:ratio(colossus ? 'BuffBulletResist' : 'BulletResist'),
+        spirit:colossus ? ratio('BuffTechResist') : 0, meleeBonus:colossus ? ratio('BonusMeleeDamagePercent') : 0};
+      effect.limitations.push('Tracks the active defensive window. Teleport, slowing aura and positioning are omitted.');
+      break;
+    }
+    case 'Vortex Web':
+      effect.offense = {...active('mobility-lock'), speed:projectileSpeed.vortexWeb};
+      effect.limitations.push('Uses the targeted alt-cast to lock movement abilities. Group displacement and slow are omitted.');
+      break;
+    case 'Spirit Sap':
+      effect.offense = {...active('spirit-sap'), spirit:Math.abs(ratio('MagicResistReduction')),
+        powerLoss:Math.abs(n('TechPowerReduction'))};
+      effect.limitations.push('Applies power loss only to attacks with known or explicitly estimated Spirit Power scaling.');
+      break;
+    case 'Spirit Snatch':
+      effect.offense = {...active('melee-spirit-steal'), supportsMelee:1, damage:n('SpiritDamage'),
+        spirit:Math.abs(ratio('TechArmorDamageReduction')), spiritGain:ratio('TechArmorGain'),
+        powerLoss:Math.abs(n('TechPowerReduction')), spiritPower:n('TechPowerGain'), lightMultiplier:1-ratio('LightMeleeReduction',30)};
+      effect.limitations.push('Requires melee contact, with reduced light effects. The cooldown is shared across targets.');
+      break;
   }
   // A missing critical property must not silently become a guessed numeric effect.
   const numeric = value => value === undefined || typeof value === 'number' && !Number.isFinite(value) ||

@@ -16,7 +16,7 @@ function panel({id, classes = [], text, src, visible = true, children = []} = {}
 }
 
 function report({classes = ['ShowingLastLife', 'Full'], total = '1 250', weapon = '60%', spirit = '20%',
-  visible, breakdownVisible, ownerArtwork} = {}) {
+  visible, breakdownVisible, ownerArtwork, rows = [], rowsClasses = []} = {}) {
   return panel({id:'CitadelHudDamageReport', classes, visible, children:[panel({id:'ReportContents', children:[
     panel({id:'ViewingHeroImage', src:ownerArtwork}),
     panel({classes:['DamageValue'], text:'9999'}),
@@ -24,6 +24,7 @@ function report({classes = ['ShowingLastLife', 'Full'], total = '1 250', weapo
       panel({classes:['weaponDmg'], text:weapon}), panel({classes:['spiritDmg'], text:spirit}),
     ]}),
     panel({classes:['DamageTotal'], children:[panel({classes:['DamageValue'], text:total})]}),
+    panel({id:'DamageByAbility', classes:rowsClasses, children:[panel({id:'Data', children:rows})]}),
   ]})]});
 }
 
@@ -35,6 +36,7 @@ function summary({kills = true, active = true, damage = '800', ratio = []} = {})
     panel({id:'hero_image', src}), panel({id:'damages', children:[
       panel({classes:['damage_snippet', ...(lastHit ? ['isKillingBlow'] : [])], children:[
         panel({id:'ability_damage', text:value}), panel({id:'ability_absorbed', text:'400'}),
+        panel({id:'ability_name', text:lastHit ? 'Bullet Dance' : 'Basic attack'}),
       ]}),
     ]}),
   ]});
@@ -63,7 +65,7 @@ test('reads the total and percentages only from the visible incoming last death 
 test('uses the active stock death summary as partial evidence without guessing channels', () => {
   assert.deepEqual(read(null, summary()), {total:900, damage:{}, partial:true, sources:[
     {artwork:hazeArtwork, total:800, killingBlow:true}, {artwork:sevenArtwork, total:100, killingBlow:false},
-  ]});
+  ], finishingHit:{artwork:hazeArtwork, ability:'Bullet Dance', sourceDamage:800}});
   assert.equal(read(null, summary({kills:false})), null);
   assert.equal(read(null, summary({active:false})), null);
   assert.deepEqual(read(null, summary({ratio:['80%','15%']})).damage, {});
@@ -75,6 +77,7 @@ test('uses full report damage buckets and drops conflicting partial source total
   assert.equal(matching.sources.length, 2);
   const inconsistent = read(report(), summary({damage:'1300'}));
   assert.deepEqual(inconsistent.sources, []);
+  assert.equal(inconsistent.finishingHit, undefined);
 });
 
 test('rejects a report for another hero when its stock portrait resolves', () => {
@@ -83,4 +86,31 @@ test('rejects a report for another hero when its stock portrait resolves', () =>
   assert.equal(read(report({ownerArtwork:sevenArtwork}), summary(), 'Haze', resolve), null);
   assert.equal(read(report({ownerArtwork:hazeArtwork}), summary(), 'Haze', resolve).total, 1250);
   assert.equal(read(report({ownerArtwork:'unresolved'}), null, 'Haze', resolve).total, 1250);
+});
+
+test('uses visible unit portraits in native damage rows when the short recap is unavailable', () => {
+  const heroFromArtwork = new Map([[hazeArtwork, 'Haze'], [sevenArtwork, 'Seven']]);
+  const resolve = source => heroFromArtwork.get(source);
+  const makeRow = (src, damage, options = {}) => {
+    const artwork = panel({id:'RowImage', src, visible:options.imageVisible});
+    if (options.other) artwork.GetAttributeString = () => options.other;
+    return panel({classes:['AbilityDamageContainer'], visible:options.rowVisible, children:[
+      artwork, panel({classes:['DamageValue'], text:damage}),
+    ]});
+  };
+  const first = makeRow(hazeArtwork, '350');
+  const second = makeRow(undefined, '200', {other:hazeArtwork});
+  const rows = [first, first, second, makeRow(sevenArtwork, '250'),
+    makeRow(hazeArtwork, '100', {other:sevenArtwork}), makeRow(hazeArtwork, '500', {imageVisible:false}),
+    makeRow(sevenArtwork, '500', {rowVisible:false}), makeRow('s2r://panorama/images/npcs/trooper_psd.vtex', '100'),
+    makeRow(sevenArtwork, '{i:damage}')];
+  const observed = read(report({rows}), null, null, resolve);
+  assert.deepEqual(observed, {total:1250, damage:{weapon:750, spirit:250}, sources:[
+    {artwork:hazeArtwork, total:550, killingBlow:false}, {artwork:sevenArtwork, total:250, killingBlow:false},
+  ]});
+  assert.deepEqual(read(report({rows, rowsClasses:['HideUnitImage']}), null, null, resolve).sources, []);
+  assert.deepEqual(read(report({rows:[...rows, makeRow(sevenArtwork, '500')]}), null, null, resolve).sources, []);
+  const preferred = read(report({rows}), summary(), null, resolve);
+  assert.equal(preferred.sources[0].total, 800);
+  assert.equal(preferred.sources[0].killingBlow, true);
 });

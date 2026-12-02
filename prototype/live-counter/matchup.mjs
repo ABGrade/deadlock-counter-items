@@ -1,4 +1,5 @@
 import { profiles } from '../../profiles.mjs';
+import { compareKeys } from './mechanics.mjs';
 
 // Editorial grades for reliable ways of breaking contact. Enemy pursuit is
 // separate because a repositioning tool need not follow a fleeing target.
@@ -76,7 +77,7 @@ const silenceItems = {'Silencer': .66, 'Silence Wave': .66};
 
 function strongest(entries) {
   return entries.filter(entry => entry && entry.level > 0)
-    .sort((a, b) => b.level - a.level || a.hero.localeCompare(b.hero) || a.ability.localeCompare(b.ability))[0] ?? null;
+    .sort((a, b) => b.level - a.level || compareKeys(a.hero, b.hero) || compareKeys(a.ability, b.ability))[0] ?? null;
 }
 
 function source(hero, effect) {
@@ -104,7 +105,7 @@ export function cheatDeathMatchup(own, enemies, windowSeconds) {
       (tags.spirit?.[0] ?? 0) * .6, (tags.melee?.[0] ?? 0) * .7);
     const base = .36 + .15 * Math.min(4, burst);
     return {hero, level:base + (1 - base) * deathFocus};
-  }).sort((a, b) => b.level - a.level || a.hero.localeCompare(b.hero));
+  }).sort((a, b) => b.level - a.level || compareKeys(a.hero, b.hero));
   const [pressure, second] = danger;
   const exposure = {close:1, mid:.94, long:.83}[own.distance];
   const focus = pressure ? exposure * (pressure.level + .4 * (second?.level ?? 0) * (1 - pressure.level)) : 0;

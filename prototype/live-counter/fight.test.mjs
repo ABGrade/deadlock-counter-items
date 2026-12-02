@@ -16,6 +16,102 @@ function shot(time, fields) {
   return {time, kind:'output', source:'own', targetSource:'enemy:1', channel:'bullet', delivery:'gun', damage:10, distance:15, ...fields};
 }
 
+test('Plated Armor deflects ordinary bullets and separately blocks their effects', () => {
+  const plated = effect('Plated Armor');
+  assert.ok(plated);
+  const events = [attack(1,{channel:'bullet',delivery:'gun',roll:.1}),
+    attack(2,{channel:'bullet',delivery:'gun',roll:.9}),
+    attack(3,{channel:'bullet',delivery:'ability',abilityDamage:true,roll:.1}),
+    attack(4,{delivery:'gun',weaponProc:true,roll:.1}),
+    attack(5,{delivery:'gun',weaponProc:true,roll:.9}),
+    attack(6,{roll:.1})];
+  const result = simulateFight({events,duration:7},own,[plated]);
+  assert.equal(result.damageTaken,400);
+  assert.deepEqual(result.actions.filter(action => action.type === 'bullet-deflected').map(action => action.time),[1,4]);
+});
+
+test('Suppressor applies to the enemy hit by Spirit, then only slows their ordinary shots', () => {
+  const suppressor = effect('Suppressor');
+  assert.ok(suppressor);
+  const allyAttack = {channel:'bullet',delivery:'gun',target:'ally'};
+  const events = [attack(0,allyAttack),shot(.25,{channel:'spirit',delivery:'spirit'}),
+    attack(1,allyAttack),attack(2,{...allyAttack,source:'enemy:2'}),
+    attack(3,{...allyAttack,abilityDamage:true}),attack(5,allyAttack)];
+  const result = simulateFight({events,duration:6},own,[suppressor]);
+  assert.deepEqual(result.actions.filter(action => action.type === 'fire-rate-slowed').map(action => [action.time,Math.round(action.amount)]),[[1,28]]);
+});
+
+test('Silencer weakens only its target’s Spirit packets and builds silence per target', () => {
+  const silencer = effect('Silencer');
+  const events = [shot(0), attack(.1), attack(.2,{source:'enemy:2'}), attack(.3,{channel:'bullet',delivery:'gun'}),
+    ...Array.from({length:7},(_,i) => shot(.4+i*.2)), attack(2,{ability:'New cast',delivery:'ability'}),
+    attack(2.2,{ability:'Ongoing damage',delivery:'ability',application:false})];
+  const result = simulateFight({events,duration:3},own,[silencer]);
+  assert.deepEqual(result.actions.filter(action => action.type === 'outgoing-reduced').map(action => [action.time,action.amount]),[[.1,25],[2.2,25]]);
+  assert.deepEqual(result.actions.filter(action => action.type === 'threat-stopped').map(action => action.time),[2]);
+});
+
+test('Armor Piercer has value from bypassing positive bullet resistance', () => {
+  const armorPiercer = effect('Armor Piercer');
+  assert.ok(armorPiercer);
+  const events = [shot(1,{damage:100,roll:.2}), shot(2,{damage:100,roll:.9}),
+    shot(3,{damage:100,channel:'spirit',delivery:'spirit',roll:.1})];
+  const run = (resist, effects) => simulateFight({events,enemyHealth:{'enemy:1':{health:1200,resistances:{bullet:resist}}}},own,effects);
+  assert.equal(run(.35,[]).damageDealt,230);
+  assert.equal(run(.35,[armorPiercer]).damageDealt,265);
+  assert.equal(run(0,[armorPiercer]).damageDealt,300);
+});
+
+test('Silence Wave stops a new cast while Cursed Relic interrupts an ongoing channel', () => {
+  const wave = effect('Silence Wave');
+  const curse = effect('Cursed Relic');
+  assert.ok(wave && curse);
+  const events = [attack(.5,{ability:'Channel',delivery:'ability',channeling:true,sequenceId:'channel',sequenceStart:.5,distance:15,cueLead:0}),
+    attack(1.25,{ability:'Channel',delivery:'ability',channeling:true,sequenceId:'channel',sequenceStart:.5,distance:15,cueLead:0}),
+    attack(1.5,{ability:'New cast',delivery:'ability',distance:15,cueLead:.2}),
+    attack(2,{channel:'bullet',delivery:'gun',distance:15}),
+    attack(2.5,{ability:'Earlier cast',delivery:'ability',castTime:.4,distance:15}),
+    attack(5,{ability:'Channel',delivery:'ability',channeling:true,sequenceId:'channel',sequenceStart:.5,distance:15,cueLead:0})];
+  const run = item => simulateFight({duration:6,events},own,[item]);
+  assert.deepEqual(run(wave).actions.filter(action => action.type === 'threat-stopped').map(action => action.time),[1.5]);
+  assert.deepEqual(run(curse).actions.filter(action => action.type === 'threat-stopped').map(action => action.time),[1.25,1.5,2,5]);
+});
+
+test('Disarming Hex stops the gun but leaves Bullet Dance and already applied damage active', () => {
+  const events = [attack(.5,{channel:'bullet',delivery:'gun',distance:15,cueLead:0}),
+    attack(1,{channel:'bullet',delivery:'gun',distance:15}),
+    attack(1.5,{channel:'bullet',delivery:'gun',ability:'Bullet Dance',disarmImmune:true,distance:15}),
+    attack(2,{channel:'spirit',ability:'Afterburn',application:false,delivery:'gun',distance:15})];
+  const result = simulateFight({duration:3,events},own,[effect('Disarming Hex')]);
+  assert.deepEqual(result.actions.filter(action => action.type === 'threat-stopped').map(action => action.time),[1]);
+});
+
+test('a mobility lock blocks an attempted dash but leaves an earlier dash in progress', () => {
+  const events = [attack(.5,{channel:'bullet',delivery:'gun',enemyHasMobility:true,distance:10}),
+    attack(1.7,{delivery:'ability',mobilityDependent:true,castTime:.4,distance:10}),
+    attack(2,{delivery:'ability',mobilityDependent:true,castTime:1.6,distance:10})];
+  for (const name of ['Slowing Hex','Vortex Web']) {
+    const result = simulateFight({duration:3,events},own,[effect(name)]);
+    assert.deepEqual(result.actions.filter(action => action.type === 'threat-stopped').map(action => action.time),[2]);
+  }
+});
+
+test('Spirit Burn requires a short burst on one target, denies healing and respects per-target immunity', () => {
+  const cast = (time, targetSource='enemy:1', channel='spirit') =>
+    shot(time,{targetSource, channel, delivery:channel, damage:270});
+  const heal = {time:3,kind:'heal',target:'enemy',source:'enemy:1',amount:400};
+  const enemies = {'enemy:1':{health:2100,maxHealth:3000}, 'enemy:2':3000};
+  const run = events => simulateFight({duration:12,events,enemyHealth:enemies},own,[effect('Spirit Burn')]);
+  const triggers = result => result.actions.filter(action => action.type === 'spirit-burn');
+  for (const events of [[cast(0),cast(6)], [cast(0),cast(1,'enemy:2')], [cast(0),cast(1,'enemy:1','bullet')]]) {
+    assert.equal(triggers(run(events)).length,0);
+  }
+  const applied = run([cast(0),cast(1),heal,cast(7),cast(8),cast(7,'enemy:2'),cast(8,'enemy:2')]);
+  assert.deepEqual(triggers(applied).map(action=>[action.time,action.source]),[[1,'enemy:1'],[8,'enemy:2']]);
+  assert.equal(applied.healingDenied,280);
+  assert.ok(applied.actions.some(action=>action.type==='spirit-burn-tick'));
+});
+
 test('a short burst can finish Inhibitor buildup before Toxic Bullets', () => {
   const effects = ['Toxic Bullets','Inhibitor'].map(effect);
   const haze = {...own, weaponCadence:{maxShotsPerSecond:1 / .105}};

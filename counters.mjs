@@ -193,7 +193,7 @@ export function recommendForHero(settings, enemy, limit = 6) {
   return {shortlist:ranked.filter(item => selected.has(item)), ranked, situational:team};
 }
 
-export function teamShortlist({featured, precise, more}) {
+export function teamShortlist({featured, precise, more}, limit = 10) {
   const ranked = [...featured, ...precise, ...more].sort(compareRecommendations);
   const teamThreshold = (ranked[0]?.score ?? 0) * .30;
   // Keep strong single-enemy counters even when a broad answer has a much higher team score.
@@ -207,7 +207,7 @@ export function teamShortlist({featured, precise, more}) {
     if (option) selected.add(option);
   }
   for (const item of eligible) {
-    if (selected.size >= 10) break;
+    if (selected.size >= limit) break;
     selected.add(item);
   }
   return eligible.filter(item => selected.has(item));

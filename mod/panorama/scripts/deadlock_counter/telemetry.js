@@ -1,0 +1,137 @@
+(function () {
+  'use strict';
+
+  const shop = $.GetContextPanel();
+  if (typeof $.Msg !== 'function') return;
+
+  const session = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  const client = shop.DeadlockCounterClientVersion;
+  const dataset = shop.DeadlockCounterData?.metadata?.dataVersion;
+  let seq = 0, match = null;
+  const inventories = new Map(), shown = new Map(), deathEvents = new Set();
+  const pending = [];
+  let lineup = '', calculation = 0;
+  let writing = false;
+
+  function flush() {
+    for (const line of pending.splice(0,6)) $.Msg(line);
+    writing = pending.length > 0;
+    if (writing) $.Schedule(.05,flush);
+  }
+
+  function record(event, second, fields = {}) {
+    pending.push('[CounterItemsTelemetry] ' + JSON.stringify({
+      schema:1, session, match:match.epoch, seq:++seq, event,
+      second:Number.isFinite(second) ? second : null, utc:new Date().toISOString(), ...fields,
+    }));
+    if (!writing) {
+      writing = true;
+      $.Schedule(.05,flush);
+    }
+  }
+
+  function begin(epoch, second, own, training) {
+    if (match?.epoch === epoch) return;
+    if (match) end('match changed');
+    match = {epoch, second};
+    lineup = '';
+    calculation = 0;
+    inventories.clear();
+    shown.clear();
+    deathEvents.clear();
+    record('match_start', second, {client, dataset, build:'0.5.0', own, training:training ?? null});
+  }
+
+  function end(reason) {
+    record('match_end', match.second, {reason});
+    match = null;
+  }
+
+  function inventory(slot, hero, entry, second, origin) {
+    const items = entry?.items ?? null;
+    const visibility = entry?.inventory ?? 'unknown';
+    const signature = JSON.stringify([hero, items, visibility]);
+    if (inventories.get(slot) === signature) return;
+    inventories.set(slot, signature);
+    record('inventory',second,{slot,hero,items,visibility,origin,ageSeconds:entry?.ageSeconds ?? null});
+  }
+
+  function observe(snapshot, origin) {
+    const {own, training, matchEpoch, matchSecond, enemies, enemyLoadouts, ownLoadout, ownHudItems, diagnostic} = snapshot;
+    const phase = diagnostic?.phase;
+    if (match && (Number.isSafeInteger(matchEpoch) && match.epoch !== matchEpoch ||
+        phase === 'postgame' || phase === 'draft')) end('left match');
+    // A death replay shares the current match epoch.
+    if (phase === 'spectator' || !snapshot.ready || !own || !Number.isSafeInteger(matchEpoch)) return;
+    begin(matchEpoch, matchSecond, own, training);
+    const signature = JSON.stringify([own, snapshot.allies ?? [], enemies]);
+    if (signature !== lineup) {
+      lineup = signature;
+      record('lineup',matchSecond,{own,allies:snapshot.allies ?? [],enemies,phase,origin});
+    }
+    if (Number.isFinite(matchSecond)) match.second = matchSecond;
+    const personal = ownLoadout ?? (ownHudItems ? {items:ownHudItems} : null);
+    if (personal || !inventories.has('own')) inventory('own',own,personal && {...personal,inventory:'partial'},matchSecond,origin);
+    enemies.forEach((hero,index) => inventory(String(index + 1),hero,enemyLoadouts?.[index],matchSecond,origin));
+  }
+
+  function death(status, sample, recap, heroFromArtwork) {
+    const {localHero, deathCount, matchEpoch, matchSecond} = status;
+    if (!localHero || !Number.isSafeInteger(matchEpoch) || !(deathCount > 0)) return;
+    begin(matchEpoch, matchSecond, localHero, status.training);
+    if (Number.isFinite(matchSecond)) match.second = matchSecond;
+    const key = deathCount + '/' + sample;
+    if (deathEvents.has(key)) return;
+    deathEvents.add(key);
+    const sources = recap?.sources.flatMap(source => {
+      const hero = heroFromArtwork?.(source.artwork);
+      return hero ? [{hero, damage:source.total, killingBlow:!!source.killingBlow}] : [];
+    }) ?? [];
+    const finishing = recap?.finishingHit;
+    const finishingHit = finishing && {hero:heroFromArtwork?.(finishing.artwork) ?? null,
+      ability:finishing.ability ?? null, sourceDamage:finishing.sourceDamage ?? null};
+    const damage = recap?.damage;
+    record('death',matchSecond,{death:deathCount,own:localHero,sample,total:recap?.total ?? null,
+      damage:damage && Object.keys(damage).length ? damage : null,
+      partial:recap ? !!recap.partial : null,sources,finishingHit:finishingHit ?? null});
+  }
+
+  function calculated(snapshot, result, failure) {
+    if (!match || match.epoch !== snapshot.matchEpoch) return null;
+    const id = ++calculation;
+    const details = result?.diagnostic;
+    const trace = result?.telemetry;
+    const deaths = snapshot.deaths ?? [];
+    record('calculation',snapshot.matchSecond,{id,mode:failure ? 'fallback' : 'live',error:failure ?? null,
+      own:snapshot.own, ownSouls:snapshot.ownLoadout?.souls ?? null, scenarioCount:details?.scenarioCount,
+      minute:Number.isFinite(snapshot.minute) ? snapshot.minute : null,
+      rated:details?.rated, damageMix:details?.damageMix,
+      deathIds:deaths.map(death => death.id), deathAges:deaths.map(death => death.ageSeconds ?? null),
+      enemyInventoryAges:snapshot.enemies.map((_, index) => snapshot.enemyLoadouts?.[index]?.ageSeconds ?? null),
+      enemiesWithItems:details?.partialInventories, inventoryRead:snapshot.diagnostic?.inventory});
+    const scores = (scope, rows) => {
+      for (let start = 0; start < rows.length; start += 8) {
+        record('scores',snapshot.matchSecond,{calculation:id,scope,offset:start,rows:rows.slice(start,start + 8)});
+      }
+    };
+    if (trace) {
+      scores('team',trace.team);
+      trace.bySlot.forEach((rows,index) => scores(String(index + 1),rows));
+    }
+    return id;
+  }
+
+  function displayed(snapshot, id, view, budget, groups) {
+    if (!match || match.epoch !== snapshot.matchEpoch || !id) return;
+    for (const [slot, rows] of groups) {
+      const cards = rows.map(item=>[item.key,item.liveScore ?? null]);
+      const key = slot + '/' + view;
+      const signature = JSON.stringify([id,budget,cards]);
+      if (shown.get(key) === signature) continue;
+      shown.set(key,signature);
+      record('display',snapshot.matchSecond,{calculation:id,view,budget,slot,cards});
+    }
+  }
+
+  shop.DeadlockCounterTelemetry = {observe,death,calculated,displayed};
+})();

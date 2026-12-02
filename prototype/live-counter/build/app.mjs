@@ -36,6 +36,7 @@ const actions = {
   'health-stolen': 'Кража максимального HP', 'decay-damage': 'Урон Разложения',
   'buildup-applied': 'Накопление завершилось', 'bleed-damage': 'Урон кровотечения',
   'outgoing-reduced': 'Исходящий урон врага снижен',
+  'spirit-burn': 'Сработал спиритический ожог', 'spirit-burn-tick': 'Урон спиритического ожога',
   'escape-during-protection': 'Выход из боя под защитой', 'finish-during-protection': 'Добивание под защитой',
   escape: 'Выход из боя', 'retreat-started': 'Начало отхода', 'retreat-failed': 'Отход сорван',
   'untargetable-avoid': 'Прицельный удар пропущен во время рывка',

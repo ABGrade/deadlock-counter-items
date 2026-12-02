@@ -89,6 +89,13 @@ const presets = {
   buildupLowGun: {title:'Накопление · Серый Коготь против Виктора',
     note:'Серый Коготь реже поддерживает поток выстрелов. Кратких окон обычно не хватает для полного накопления.',
     input:{...buildupVictor,own:{hero:'Grey Talon'}}},
+  spiritBurn: {title:'Спиритический ожог · Виктор под фокусом',
+    note:'Заданный эпизод. Серия Spirit-попаданий запускает предмет до трёх попыток Виктора восстановить HP.',
+    input:{minute:25,own:{hero:'Seven'},enemies:[{hero:'Victor',slot:'victor',health:2100,maxHealth:3400}],
+      candidates:['Spirit Burn','Healbane','Decay'],scenarios:[{id:'healing-under-focus',duration:8,events:[
+        ...[0,1].map(time=>({time,kind:'output',source:'own',targetSource:'victor',channel:'spirit',damage:280})),
+        ...[2,3,5].map(time=>({time,kind:'heal',source:'victor',target:'enemy',amount:450})),
+      ]}]}},
   fullTeam: {title: 'Командный бой · шесть врагов', note: 'Прогноз смешивает профили, видимый закуп и сводки недавнего входящего урона.',
     input: {
       minute: 24, own: {hero: 'Victor', health: 1400, maxHealth: 2200, souls: 4800, freeSlots: 2},

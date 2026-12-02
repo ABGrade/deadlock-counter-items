@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "date": "2026-11-29",
-    "clientVersion": 6883,
+    "date": "2026-12-01",
+    "clientVersion": 6890,
     "sources": {
-      "heroes": "https://api.deadlock-api.com/v1/assets/heroes?only_active=true&language=english&client_version=6883",
-      "items": "https://api.deadlock-api.com/v1/assets/items?language=english&client_version=6883"
+      "heroes": "https://api.deadlock-api.com/v1/assets/heroes?only_active=true&language=english&client_version=6890",
+      "items": "https://api.deadlock-api.com/v1/assets/items?language=english&client_version=6890"
     }
   },
   "heroes": [
@@ -3353,7 +3353,7 @@
           "slot": "signature1",
           "name": "Card Trick",
           "nameRu": "Карточный трюк",
-          "description": "Deal weapon damage to summon cards of a random suit. Each card can be thrown, dealing damage and applying a different effect depending on its suit. Cards thrown fly towards the enemy or point under your crosshair.\nAlt-cast to throw first card\nThrow homing cards\n+40 Damage and increased Spirit Scaling\nAll suits are improved and higher chance for Jokers",
+          "description": "Deal weapon damage to summon cards of a random suit. Each card can be thrown, dealing damage and applying a different effect depending on its suit. Cards thrown fly towards the enemy or point under your crosshair.\nAlt-cast to throw first card\nThrow homing cards\n+40 Damage and increased Spirit Scaling\nAll suits are improved and higher chance for Jokers\n+8% Card Summon Rate",
           "descriptionRu": "Наносите урон от оружия, чтобы призвать карты случайной масти. При броске каждая карта наносит урон и накладывает эффект в зависимости от масти. Брошенные карты летят во врага или куда направлен ваш прицел.\nАльт. применение: бросить первую карту.\nБросок самонаводящихся карт\n+40 ед. к урону и увеличенный множитель спиритической мощи\nВсе масти улучшены, повышенный шанс получения джокеров",
           "properties": {
             "AbilityCooldown": {
@@ -6513,7 +6513,7 @@
           "slot": "signature3",
           "name": "Arctic Beam",
           "nameRu": "Арктический луч",
-          "description": "Shoot freezing cold energy out in front of you, damaging targets and progressively reducing their movement and fire rate the longer you sustain the beam on them. You have reduced move speed while using Arctic Beam. The beam may also claim Souls.\nApply an escalating slow\n-20.0% to Fire Rate and Move Speed\n+20.0 DPS and increased Spirit Scaling\n-13s Cooldown and Fires 2 additional Arctic Beams within 10m of the last target hit.",
+          "description": "Shoot freezing cold energy out in front of you, damaging targets and progressively increasing your damage and reducing their movement and fire rate the longer you sustain the beam on them. You have reduced move speed while using Arctic Beam. The beam may also claim Souls.\nApply an escalating slow\n-20.0% to Fire Rate and Move Speed\n+20.0 DPS and increased Spirit Scaling\n-13s Cooldown and Fires 2 additional Arctic Beams within 10m of the last target hit.",
           "descriptionRu": "Кельвин стреляет перед собой лучом леденящей энергии, которая наносит урон, а также замедляет и снижает скорострельность целей пропорционально длительности их нахождения под лучом. Во время использования умения у героя снижается скорость передвижения. С помощью луча можно собирать шары с душами.\nУсиливающееся замедление\n-20.0% от скорострельности и скорости передвижения\n+20.0 ед. к урону в секунду и увеличенный множитель спиритической мощи\n-13 сек. от перезарядки; герой стреляет 2 доп. лучами в радиусе 10 м от последней поражённой цели",
           "properties": {
             "AbilityCooldown": {
@@ -6621,6 +6621,9 @@
                 "stat_scale": 0.32
               }
             },
+            "MinEffectivenessPercent": {
+              "value": "25"
+            },
             "TickRate": {
               "value": "0.1"
             },
@@ -6639,9 +6642,6 @@
             },
             "CameraDistance": {
               "value": "250"
-            },
-            "MinSlowPercent": {
-              "value": "24"
             },
             "MaxSlowPercent": {
               "value": "16",
@@ -12887,8 +12887,8 @@
           "slot": "signature4",
           "name": "Last Stand",
           "nameRu": "Последний бой",
-          "description": "After charging for 2s, release pulses that damage enemies and heal you based on the damage done.\nWhile channeling Last Stand you have greatly increased bullet and spirit resist.\nImmune to fear while Last Stand is active.\nEmit pulses that steal health from enemies\n+50.0 DPS\n-40.0s Cooldown\n+4s Duration\nUnstoppable and +30% Resists while channeling",
-          "descriptionRu": "После подготовки в 2 сек. Дозорный выпускает импульсы, которые наносят урон врагам и лечат его пропорционально нанесённому урону.\nВо время использования этого умения ваша сопротивляемость пулям и спиритизму значительно увеличивается.\nПока умение активно, Дозорный невосприимчив к страху.\nИмпульсы, отнимающие здоровье у врагов\n+50.0 ед. к урону в секунду\n-40.0 сек. от перезарядки\n+4 сек. к длительности\nНеудержимость и +30% к сопротивляемостям на время применения",
+          "description": "After charging for 2s, release pulses that damage enemies and heal you based on the damage done.\nWhile channeling Last Stand you have greatly increased bullet and spirit resist.\nImmune to fear while Last Stand is active.\nEmit pulses that steal health from enemies\n+40.0 DPS\n-40.0s Cooldown\n+20% Hero Lifesteal\n+4s Duration\nUnstoppable and +30% Resists while channeling",
+          "descriptionRu": "После подготовки в 2 сек. Дозорный выпускает импульсы, которые наносят урон врагам и лечат его пропорционально нанесённому урону.\nВо время использования этого умения ваша сопротивляемость пулям и спиритизму значительно увеличивается.\nПока умение активно, Дозорный невосприимчив к страху.\nИмпульсы, отнимающие здоровье у врагов\n+40.0 ед. к урону в секунду\n-40.0 сек. от перезарядки\n+4 сек. к длительности\nНеудержимость и +30% к сопротивляемостям на время применения",
           "properties": {
             "AbilityCooldown": {
               "value": 180.0,
@@ -12986,7 +12986,7 @@
               "postfix": "s"
             },
             "PulseDPS": {
-              "value": 70.0,
+              "value": 65.0,
               "label": "DPS",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -12996,7 +12996,7 @@
               }
             },
             "Radius": {
-              "value": "12m",
+              "value": "11m",
               "label": "Radius",
               "postfix": "m",
               "scale_function": {
@@ -13006,7 +13006,7 @@
               }
             },
             "HealthStealPctHero": {
-              "value": "90",
+              "value": "70",
               "label": "Hero Lifesteal",
               "postfix": "%",
               "scale_function": {
@@ -31874,7 +31874,7 @@
           "slot": "signature2",
           "name": "Granny Long Legs",
           "nameRu": "Длинноногая бабуся",
-          "description": "Your bench's legs extend, granting bonus move speed, higher jumps, Debuff Resistance and Melee Resistance.\nLight Melee: Perform a kick that knocks enemies back.\nHeavy Melee: Perform a ground pound that applies knockup, slow, and deals spirit damage.\nHold Crouch / slide to charge a high jump, release to jump.\nGranny Long Legs: jump high and kick anyone nearby with spirit-charged legs.\n+2.5m Move Speed\n-7.0s Cooldown\n+15% Resists\n+50% Melee Lifesteal",
+          "description": "Your bench's legs extend, granting bonus move speed, higher jumps, Debuff Resistance and Melee Resistance.\nLight Melee: Perform a kick that knocks enemies back and deals spirit damage.\nHeavy Melee: Perform a ground pound that applies knockup, slow, and deals spirit damage.\nHold Crouch / slide to charge a high jump, release to jump.\nGranny Long Legs: jump high and kick anyone nearby with spirit-charged legs.\n+2.5m Move Speed\n-7.0s Cooldown\n+15% Resists\n+50% Melee Lifesteal",
           "descriptionRu": "Скамья поднимается в полный рост и даёт увеличенную скорость передвижения, более высокие прыжки, а также сопротивляемость отрицательным эффектам и атакам ближнего боя.\nЛёгкий удар: скамья пинает врагов, отбрасывая их.\nТяжёлый удар: скамья обрушивается на землю, накладывая подбрасывание и замедление, а также наносит спиритический урон.\nУдерживайте Приседание/скольжение , чтобы подготовиться к высокому прыжку, и отпустите, чтобы прыгнуть.\n«Длинноногая бабуся»: Буся высоко подпрыгивает и пинает врагов поблизости ногами, заряженными спиритической мощью.\n+2.5 м/c к скорости передвижения\n-7.0 сек. от перезарядки\n+15% к сопротивляемостям\n+50% к краже здоровья в ближнем бою",
           "properties": {
             "AbilityCooldown": {
@@ -31986,13 +31986,13 @@
               "value": "3.5m"
             },
             "MeleeSpiritDamage": {
-              "value": "0",
+              "value": "26",
               "label": "Light Melee Spirit Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "MeleeSpiritDamage_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0.32
               }
             },
             "HeavyMeleeSpiritDamage": {

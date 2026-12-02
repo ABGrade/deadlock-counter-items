@@ -15,7 +15,6 @@
   var jumpVersion = 0;
   var diagnostic = {lists:[]};
   var borrowedCards = [];
-  var ownership = new WeakMap();
 
   function valid(panel) {
     return !!panel && typeof panel.IsValid === 'function' && panel.IsValid();
@@ -102,7 +101,32 @@
     });
   }
 
-  function mount(host, item, onOwnershipChange) {
+  function resizeMountedCard(card) {
+    var changed = [];
+    var layout = [
+      ['ModCard', {width:'100%'}],
+      ['ModIconImage', {width:'94px', height:'84px', margin:'0px'}],
+    ];
+    layout.forEach(function ([id, styles]) {
+      var child = card.FindChildTraverse(id);
+      if (!valid(child) || !child.style) return;
+      // These controls use the native card's own layout and stylesheet.
+      Object.keys(styles).forEach(function (name) {
+        changed.push({panel:child, name:name, value:child.style[name]});
+        child.style[name] = styles[name];
+      });
+    });
+    return changed;
+  }
+
+  function restoreStyle(panel, name, value) {
+    if (!valid(panel) || !panel.style) return;
+    if (value) panel.style[name] = value;
+    else if (typeof panel.ClearPropertyFromCode === 'function') panel.ClearPropertyFromCode(name);
+    else panel.style[name] = '';
+  }
+
+  function mount(host, item) {
     diagnostic = {lists:[]};
     var entry = catalogItem(item);
     if (!entry || !valid(host) || !shop.BHasClass('gShopOpen')) {
@@ -141,37 +165,10 @@
     // The native grid can keep a code-set position on a card after reparenting.
     if (typeof card.SetPositionInPixels === 'function') card.SetPositionInPixels(0, 0, 0);
     else if (card.style) card.style.position = '0px 0px 0px';
-    borrowedCards.push({card:card, parent:parent, next:next, host:host, entry:entry, position:position});
-    if (onOwnershipChange && typeof $.RegisterEventHandler === 'function' && !ownership.has(card)) {
-      ownership.set(card, card.BHasClass('owned'));
-      $.RegisterEventHandler('StyleClassesChanged', card, function () {
-        if (!valid(card)) return false;
-        var owned = card.BHasClass('owned');
-        var was = ownership.get(card);
-        ownership.set(card, owned);
-        if (owned !== was && borrowedCards.some(function (saved) { return saved.card === card; })) onOwnershipChange();
-        return false;
-      });
-    }
+    var layout = resizeMountedCard(card);
+    borrowedCards.push({card:card, parent:parent, next:next, host:host, entry:entry, position:position, layout:layout});
     diagnostic.mount = 'native';
     return true;
-  }
-
-  function geometry(panel) {
-    return valid(panel) ? [panel.actualxoffset, panel.actualyoffset,
-      panel.actuallayoutwidth, panel.actuallayoutheight] : null;
-  }
-
-  function stockState(saved) {
-    var card = saved.card;
-    if (!valid(card)) return {key:saved.entry.key, state:'invalid'};
-    var face = card.FindChildTraverse('ModCard');
-    return {
-      key:saved.entry.key, inSlot:card.GetParent() === saved.host, sourceAlive:valid(saved.parent),
-      purchased:card.BHasClass('owned'), affordable:card.BHasClass('canAffordMod'),
-      visible:card.visible, position:card.style && card.style.position,
-      sourcePosition:saved.position, card:geometry(card), face:geometry(face), host:geometry(saved.host),
-    };
   }
 
   function restoreCards() {
@@ -179,9 +176,10 @@
     // Reverse the moves so a borrowed next sibling has already returned to its original parent.
     while (borrowedCards.length) {
       var saved = borrowedCards.pop();
-      var before = stockState(saved);
-      if (!before.inSlot || !before.sourceAlive) {
-        result.push({before:before, result:'source-or-card-replaced'});
+      var key = saved.entry.key;
+      saved.layout.forEach(function (entry) { restoreStyle(entry.panel, entry.name, entry.value); });
+      if (!valid(saved.card) || saved.card.GetParent() !== saved.host || !valid(saved.parent)) {
+        result.push({key:key, result:'source-or-card-replaced'});
         continue;
       }
       if (typeof $.DispatchEvent === 'function') {
@@ -194,22 +192,18 @@
       if (replacements.length === 1 && typeof saved.card.DeleteAsync === 'function') {
         saved.card.visible = false;
         saved.card.DeleteAsync(0);
-        result.push({before:before, result:'catalog-repopulated'});
+        result.push({key:key, result:'catalog-repopulated'});
         continue;
       }
       saved.card.SetParent(saved.parent);
-      if (saved.card.style) {
-        if (saved.position) saved.card.style.position = saved.position;
-        else if (typeof saved.card.ClearPropertyFromCode === 'function') saved.card.ClearPropertyFromCode('position');
-        else saved.card.style.position = '';
-      }
+      restoreStyle(saved.card, 'position', saved.position);
       if (valid(saved.next) && saved.next.GetParent() === saved.parent) {
         saved.parent.MoveChildBefore(saved.card, saved.next);
       }
       var children = saved.parent.Children();
       var index = children.indexOf(saved.card);
       var next = children.indexOf(saved.next);
-      result.push({before:before, result:index >= 0 && (next < 0 || index + 1 === next) ? 'restored' : 'restore-mismatch'});
+      result.push({key:key, result:index >= 0 && (next < 0 || index + 1 === next) ? 'restored' : 'restore-mismatch'});
     }
     return result;
   }
@@ -290,15 +284,19 @@
     return 'failed';
   }
 
-  function ownedLoadout() {
-    var data = shop.DeadlockCounterData;
-    var list = shop.FindChildTraverse('ShopModsFiltered');
+  function readSouls() {
     var wallet = shop.FindChildTraverse('GoldAPContainer');
     var amount = valid(wallet) && !wallet.BHasClass('infiniteMoney') && wallet.FindChildTraverse('CurrentGoldAmount');
     var number = valid(amount) && amount.FindChildTraverse('hudCurGoldLabel');
     var text = valid(number) && String(number.text || '').trim();
     var souls = text && /^(?:[0-9]+|[0-9]{1,3}(?:[ ,.\u00a0\u202f][0-9]{3})+)$/.test(text)
       ? Number(text.replace(/[^0-9]/g, '')) : undefined;
+    return Number.isSafeInteger(souls) ? souls : undefined;
+  }
+
+  function ownedLoadout() {
+    var data = shop.DeadlockCounterData;
+    var list = shop.FindChildTraverse('ShopModsFiltered');
     var owned = new Set();
     if (data && data.live && valid(list)) {
       var entries = data.live.catalog.items;
@@ -317,7 +315,7 @@
         if (valid(saved.card) && saved.card.BHasClass('owned')) owned.add(saved.entry.key);
       });
     }
-    return {items:Array.from(owned).sort(), souls:Number.isSafeInteger(souls) ? souls : undefined};
+    return {items:Array.from(owned).sort(), souls:readSouls()};
   }
 
   function openInCatalog(item, onReady) {
@@ -349,6 +347,6 @@
 
   shop.DeadlockCounterItems = {bindTooltip:bindTooltip, hideTooltip:hideTooltip,
     activate:activate, openInCatalog:openInCatalog, catalogReady:catalogReady, prepareCatalog:prepareCatalog,
-    mount:mount, restoreCards:restoreCards, stockSnapshot:function () { return borrowedCards.map(stockState); },
-    ownedLoadout:ownedLoadout, diagnostic:function () { return diagnostic; }};
+    mount:mount, restoreCards:restoreCards,
+    ownedLoadout:ownedLoadout, readSouls:readSouls, diagnostic:function () { return diagnostic; }};
 })();

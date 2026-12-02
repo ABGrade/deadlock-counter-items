@@ -34,6 +34,19 @@ test('identical picks and different damage channels switch the leading defense',
   assert.ok(weapon.team[0].score > 0 && spirit.team[0].score > 0);
 });
 
+test('resistance earns credit for health saved above the hero’s unequipped maximum', () => {
+  const result = analyzeMatch({minute:28, own:{hero:'Warden', maxHealth:1000, items:['Fortitude']},
+    enemies:[{hero:'Haze',slot:'haze'}], candidates:['Bullet Resilience','Spirit Resilience'],
+    scenarios:[{id:'burst',duration:3,events:[{time:1,kind:'attack',source:'haze',channel:'bullet',delivery:'gun',damage:200}]}],
+  }, {review:true});
+  const {before, after} = result.review.items.find(item => item.key === 'upgrade_improved_bullet_armor').outcomes[0];
+  assert.equal(before.health,1175);
+  assert.equal(after.health,1245);
+  assert.equal(result.byBudget[3200].team[0]?.name,'Bullet Resilience');
+  assert.ok(Math.abs(result.team[0].scoreExact - 18 * 70 / 1375) < 1e-10);
+  assert.equal(result.team.find(item => item.name === 'Spirit Resilience').scoreExact,0);
+});
+
 test('a real purchase snapshot changes both inferred threats and estimated protection', () => {
   const a = analyzeMatch(example('weapon'));
   const b = analyzeMatch(example('spirit'));
@@ -43,6 +56,36 @@ test('a real purchase snapshot changes both inferred threats and estimated prote
   assert.ok(score(a, 'Bullet Resilience') > score(b, 'Bullet Resilience'));
   assert.ok(score(a, 'Spirit Resilience') < score(b, 'Spirit Resilience'));
   assert.deepEqual(analyzeMatch(example('weapon')), a);
+});
+
+test('visible innate armor changes enemy resistance, while active-only armor stays off', () => {
+  const own = {hero:'Mina'};
+  const enemy = {hero:'Wraith',items:['Bullet Resilience','Enchanter\'s Emblem','Fury Trance'],inventory:'partial'};
+  const run = options => analyzeMatch({own,enemies:[{...enemy,...options}],candidates:['Spirit Resilience']}).threats[0].resistances;
+  assert.ok(Math.abs(run().bullet - .35) < 1e-10);
+  assert.ok(Math.abs(run().spirit - .18) < 1e-10);
+  assert.equal(run({resistances:{bullet:.5}}).bullet,.5);
+  assert.ok(Math.abs(run({resistances:{bullet:.5}}).spirit - .18) < 1e-10);
+});
+
+test('a late purchase with higher exact benefit survives the rounded-score price tie', () => {
+  const result = analyzeMatch({own:{hero:'Wraith'},enemies:[{hero:'Haze'}],minute:25,scenarioCount:12,
+    candidates:['Bullet Resilience','Plated Armor']});
+  const [first, second] = result.byBudget[6400].team;
+  assert.equal(first.score,second.score);
+  assert.equal(first.name,'Plated Armor');
+  assert.ok(first.scoreExact > second.scoreExact);
+  assert.deepEqual(result.byBudget[3200].team.map(item=>item.name),['Bullet Resilience']);
+});
+
+test('tracking a mobile opponent adds a small actionable score even below one displayed point', () => {
+  const result = analyzeMatch({own:{hero:'Mina'},enemies:[{hero:'Apollo'}],
+    candidates:['Slowing Hex','Vortex Web'],minute:25,scenarioCount:12});
+  for (const name of ['Slowing Hex','Vortex Web']) {
+    const item = result.byBudget[6400].team.find(row => row.name === name);
+    assert.ok(item?.scoreExact >= .1 && item.scoreExact < 1);
+    assert.ok(item.actions.some(action => action.type === 'threat-stopped' && action.ability === 'Flawless Advance'));
+  }
 });
 
 test('component credit works in a full inventory, while a standalone item needs a slot', () => {
@@ -145,6 +188,20 @@ test('source-only recaps change exposure without inventing damage types or multi
   assert.deepEqual(result.threats.map(threat => threat.distribution), baseline.threats.map(threat => threat.distribution));
   assert.ok(result.threats[0].deathFocus > result.threats[1].deathFocus);
   assert.ok(result.threats.every(threat => threat.deaths === 1 && threat.deathFocus > 0 && threat.deathChannelWeight === 0));
+});
+
+test('Spirit Burn is a 6400 option when the buyer can reach the threshold against a healing target', () => {
+  const enemy = {hero:'Victor',slot:'victor',health:2100,maxHealth:3400};
+  const snapshot = {minute:25,own:{hero:'Seven'},enemies:[enemy],candidates:['Spirit Burn','Healbane']};
+  const hit = (time,channel) => ({time,kind:'output',source:'own',targetSource:'victor',channel,damage:280});
+  const heals = [2,3,5].map(time=>({time,kind:'heal',source:'victor',target:'enemy',amount:450}));
+  const run = channel => analyzeMatch({...snapshot,scenarios:[{id:'healing-under-focus',duration:8,
+    events:[hit(0,channel),hit(1,channel),...heals]}]});
+  const spirit = run('spirit');
+  assert.ok(spirit.byBudget[6400].team.some(item=>item.name==='Spirit Burn' &&
+    item.actions.some(action=>action.type==='healing-denied')));
+  assert.ok(!spirit.byBudget[3200].team.some(item=>item.name==='Spirit Burn'));
+  assert.ok(!run('bullet').byBudget[6400].team.some(item=>item.name==='Spirit Burn'));
 });
 
 test('Siphon ranks higher for a gun carry who can stay on a high-health target', () => {
@@ -253,6 +310,23 @@ test('Cheat Death favors escape tools and accounts for opponents who can catch o
   assert.equal(hex.matchup.lockdown.ability, 'Slowing Hex');
   const wraith = evaluate({...snapshot, own:{hero:'Wraith'}, enemies:[{hero:'Vindicta'}]}).team[0];
   assert.equal(wraith.matchup.pursuit, null);
+});
+
+test('each enemy gets its own primary matchup within the twelve shop scenarios', () => {
+  const enemies = ['Haze','Calico','Kelvin','Vyper','Abrams','Dynamo'].map((hero, index) => ({hero, slot:String(index + 1)}));
+  const result = analyzeMatch({minute:25, scenarioCount:12, own:{hero:'Wraith'}, enemies,
+    candidates:['Bullet Resilience']}, {review:true});
+  const scenarios = result.review.scenarios;
+  assert.equal(scenarios.length, 12);
+  for (const {slot} of enemies) {
+    const source = `enemy:${slot}`;
+    const focused = scenarios.filter(scenario => scenario.focusSource === source);
+    assert.ok(focused.length > 0);
+    assert.ok(focused.every(scenario => scenario.events.some(event => event.kind === 'output' && event.targetSource === source)));
+    assert.ok(focused.every(scenario => scenario.events.some(event => event.kind === 'attack' && event.source === source && event.target === 'self')));
+    assert.ok(Math.abs(result.byHero.find(hero => hero.slot === slot).encounterProbability -
+      focused.reduce((sum, scenario) => sum + scenario.probability, 0)) < 1e-10);
+  }
 });
 
 test('scenario evidence keeps delivery, effect chains and paired damage packets separate', () => {

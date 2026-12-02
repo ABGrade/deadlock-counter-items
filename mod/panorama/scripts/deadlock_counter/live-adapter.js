@@ -8,6 +8,12 @@
     'buildup-applied':'Успеваешь заполнить шкалу эффекта',
     'bleed-damage':'После заполнения шкалы цель получает кровотечение',
     'outgoing-reduced':'После заполнения шкалы цель наносит меньше урона',
+    'spirit-burn':'Spirit-урон успевает запустить ожог и снижение лечения',
+    'fire-rate-slowed':'Цель успевает сделать меньше обычных выстрелов',
+    'bullet-deflected':'Отражает часть пуль или их эффектов',
+    'armor-pierced':'Попадание обходит сопротивление пулям',
+    'spirit-power-reduced':'Снижает урон, зависящий от Spirit Power цели',
+    'spirit-stolen':'Удар в ближнем бою крадёт Spirit Power и сопротивление',
     'heal':'Срабатывание восстанавливает здоровье',
     'escape-during-protection':'Защитное окно позволяет уйти', 'finish-during-protection':'Защитное окно позволяет добить цель',
   };
@@ -39,8 +45,13 @@
   }
 
   function present(row, entry, names, result, heroName) {
-    if (row.matchup) return {...entry, score:row.score, liveScore:row.score, ...presentMatchup(row.matchup, names, heroName)};
-    const sources = new Set(row.scenarioImpacts.filter(event => event.points > 0).flatMap(event => event.sources));
+    // Five raw utility points correspond to the middle of the visible index.
+    // Use fixed anchors so filtering the shortlist cannot change its scores.
+    const liveScore = Math.round(105 * row.scoreExact / (row.scoreExact + 5));
+    const purchase = {...entry, score:row.score, liveScore,
+      netCost:row.netCost, walletCost:row.walletCost, upgradeFrom:row.upgradeFrom};
+    if (row.matchup) return {...purchase, ...presentMatchup(row.matchup, names, heroName)};
+    const sources = new Set(row.helpedHeroes);
     const relevant = names.filter(name => sources.has(name));
     const hits = Array.from(new Set(relevant)).map(name => {
       const actions = row.actions.filter(action => action.hero === name && actionNotes[action.type]);
@@ -52,9 +63,9 @@
       'По профилям героев. Закуп соперников пока не виден.';
     const deathCount = result.deathHistory.count;
     const history = deathCount ? ' Учтён урон перед смертью · эпизодов ' + deathCount + '.' : '';
-    const buildup = row.buildup ? ' Накопление успевает в ' + Math.round(row.buildup.activationShare * 100) +
+    const buildup = Number.isFinite(row.buildup?.seconds) ? ' Накопление успевает в ' + Math.round(row.buildup.activationShare * 100) +
       '% модельных боёв, в среднем за ' + String(row.buildup.seconds).replace('.', ',') + ' с после первого попадания.' : '';
-    return {...entry, score:row.score, liveScore:row.score, hits, buyer:{reason:why + history + buildup}};
+    return {...purchase, hits, buyer:{reason:why + history + buildup}};
   }
 
   function format(data, selection, result) {
@@ -65,9 +76,11 @@
       .map(row => present(row, entries.get(row.key), names, result, heroName));
     const phase = {team:{}, sections:{}, byHero:{}, bySlot:{}};
     for (const budget of engine.budgets) {
-      const shortlist = convert(result.byBudget[budget].team, selection.enemies);
-      phase.team[budget] = shortlist;
-      phase.sections[budget] = {best:shortlist.slice(0, 2), next:shortlist.slice(2, 6), specialist:shortlist.slice(6, 10)};
+      const ranked = result.byBudget[budget].team;
+      phase.team[budget] = convert(ranked.slice(0, 10), selection.enemies);
+      const sections = engine.teamSections(ranked.filter(row => entries.has(row.key)));
+      phase.sections[budget] = Object.fromEntries(Object.entries(sections)
+        .map(([category, rows]) => [category, convert(rows, selection.enemies)]));
       phase.byHero[budget] = Object.create(null);
       phase.bySlot[budget] = result.byHero.map(hero => {
         const list = convert(hero.byBudget[budget], [hero.hero]);
@@ -76,18 +89,22 @@
       });
     }
     return {own:result.own.hero, enemies:selection.enemies, phases:{any:phase},
+      ...(result.telemetry ? {telemetry:result.telemetry} : {}),
       diagnostic:{scenarioCount:result.scenarioCount, rated:result.team.length,
         deathHistory:result.deathHistory,
+        damageMix:result.threatSummary.distribution,
         partialInventories:result.threats.filter(enemy => enemy.items.length).length}};
   }
 
   engine.beginLive = function* (data, selection) {
-    if (data.live?.schema !== 1) throw new Error('Incompatible fight model data');
+    if (data.live?.schema !== 2) throw new Error('Incompatible fight model data');
     if (loaded !== data.live) {
       model = modelModule.createCounterModel(data.live);
       loaded = data.live;
       yield;
     }
-    const result = yield* model.analyzeIncrementally(inputFor(selection));
+    const result = yield* model.analyzeIncrementally(inputFor(selection), {
+      telemetry:selection.recordTelemetry === true, teamLimit:Infinity,
+    });
     return format(data, selection, result);
   };

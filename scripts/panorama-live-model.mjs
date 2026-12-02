@@ -6,10 +6,10 @@ export async function liveModelSource(root) {
   const modules = [
     ['profileModule', 'profiles.mjs', [], ['profiles', 'russianAliases', 'spiritFromGun']],
     ['roleModule', 'roles.mjs', [], ['heroRoles']],
-    ['mechanicsModule', `${model}/mechanics.mjs`, [], ['baseItemEffect', 'itemEffects', 'MODEL_COVERAGE']],
+    ['mechanicsModule', `${model}/mechanics.mjs`, [], ['baseItemEffect', 'itemEffects', 'MODEL_COVERAGE', 'compareKeys']],
     ['fightModule', `${model}/fight.mjs`, ['mechanicsModule'], ['simulateFight']],
-    ['matchupModule', `${model}/matchup.mjs`, ['profileModule'], ['cheatDeathMatchup', 'escapeRating']],
-    ['threatModule', `${model}/threats.mjs`, ['profileModule', 'roleModule', 'matchupModule'], ['buildThreats', 'generateScenarios', 'offensiveStats']],
+    ['matchupModule', `${model}/matchup.mjs`, ['profileModule','mechanicsModule'], ['cheatDeathMatchup', 'escapeRating']],
+    ['threatModule', `${model}/threats.mjs`, ['profileModule', 'roleModule', 'matchupModule', 'mechanicsModule'], ['buildThreats', 'generateScenarios', 'offensiveStats']],
     ['modelModule', `${model}/model-core.mjs`, ['profileModule', 'roleModule', 'mechanicsModule', 'fightModule', 'threatModule', 'matchupModule'], ['createCounterModel']],
   ];
   const code = await Promise.all(modules.map(async ([name, file, dependencies, exports]) => {
@@ -32,8 +32,9 @@ export async function liveModelSource(root) {
 
 function compactProperties(properties) {
   return Object.fromEntries(Object.entries(properties ?? {}).filter(([, property]) =>
-    typeof property?.value === 'number' || typeof property?.value === 'string').map(([key, {value, scale_function}]) =>
-    [key, {value, scale_function: scale_function?.stat_scale == null ? undefined : {stat_scale: scale_function.stat_scale}}]));
+    typeof property?.value === 'number' || typeof property?.value === 'string').map(([key, {value, tooltip_section, scale_function}]) =>
+    [key, {value, ...(tooltip_section === 'innate' || tooltip_section === 'active' ? {tooltip_section} : {}),
+      scale_function: scale_function?.stat_scale == null ? undefined : {stat_scale: scale_function.stat_scale}}]));
 }
 
 export function liveModelData(catalog, dossiers, rawItems) {
@@ -46,7 +47,7 @@ export function liveModelData(catalog, dossiers, rawItems) {
         'cycle_time','max_spin_cycle_time','shots_per_second','clip_size','reload_duration',
         'reload_single_bullets','reload_single_bullets_initial_delay']
         .map(key => [key, hero.weapon?.[key]]))}]));
-  return {schema:1, components, baseHeroes, catalog:{metadata:catalog.metadata,
+  return {schema:2, components, baseHeroes, catalog:{metadata:catalog.metadata,
     items:catalog.items.map(({id, key, name, nameRu, cost, tier, category, properties, counterRule}) =>
       ({id, key, name, nameRu, cost, tier, category, counterRule, properties:compactProperties(properties)})),
     heroes:catalog.heroes.map(({id, key, name, nameRu, abilities}) => ({id, key, name, nameRu,

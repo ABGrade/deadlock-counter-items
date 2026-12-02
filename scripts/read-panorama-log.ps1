@@ -1,6 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$Game,
+    [string]$Game = 'E:/Steam/steamapps/common/Deadlock',
     [ValidateRange(1, 200)]
     [int]$Last = 40
 )

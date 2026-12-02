@@ -9,6 +9,7 @@
   const phaseClasses = draftClasses.concat(pregameClasses);
   const trackedClasses = draftClasses.concat(pregameClasses, postGameClasses, spectatorClasses, trainingClasses, [
     'WaitingForHudUpdate', 'connectedToHideout', 'joined_team', 'alive', 'dead', 'viewing_as_player', 'spec_mode',
+    'gScoreboardOpen', 'gDetailView', 'wants_scoreboard',
   ]);
 
   function valid(panel) {
@@ -71,15 +72,41 @@
       .replace(/(?:_(?:psd|png|svg)(?:_[a-f0-9]{8})?|\.(?:psd|png|webp|svg))$/, '') : '';
   }
 
-  function inventoryItems(card, byArtwork, byClass, known) {
+  function slotArtwork(panel) {
+    const image = find(panel, 'ModIconImage');
+    const icon = find(panel, 'mod_icon');
+    const matches = new Set();
+    for (const surface of [image, icon]) {
+      if (!valid(surface) || surface.visible === false) continue;
+      const read = [
+        () => surface.src,
+        () => surface.GetAttributeString?.('src', ''),
+        () => surface.GetImageSource?.(),
+        () => surface.style?.backgroundImage,
+      ];
+      for (const source of read) {
+        try {
+          const key = itemArtwork(source());
+          if (key) matches.add(key);
+        } catch (_) {
+          // These accessors are not exposed by every Panorama panel type.
+        }
+      }
+    }
+    return matches;
+  }
+
+  function inventoryItems(card, byArtwork, byClass, known, diagnostic) {
     const mods = find(find(card, 'PlayerNameNWContainer'), 'PlayerModsContainer');
     const keys = new Set();
     let populated = false;
+    const count = field => { if (diagnostic) diagnostic[field] += 1; };
     for (const id of ['mod_universal','mod_universal_locked']) {
-      const inventory = find(find(mods, id), 'ModIconsContainer');
+      const group = find(mods, id);
+      const inventory = find(group, 'ModIconsContainer') || group;
       if (!valid(inventory) || typeof inventory.Children !== 'function') continue;
       // The scoreboard's collapsed layout still contains the stock item slots.
-      const pending = inventory.Children().slice();
+      const pending = Array.from(inventory.Children());
       while (pending.length) {
         const panel = pending.pop();
         if (!valid(panel)) continue;
@@ -88,16 +115,43 @@
           continue;
         }
         populated = true;
-        if (!hasClass(panel, 'hasAbility') || hasClass(panel, 'isHidden') ||
-            hasClass(panel, 'Locked') || hasClass(panel, 'isTier0')) continue;
-        const image = find(panel, 'ModIconImage');
-        if (!valid(image)) continue;
-        const source = image.src || (typeof image.GetImageSource === 'function' && image.GetImageSource());
-        const fromImage = byArtwork.get(itemArtwork(source));
-        // Some item art is shared by several effects. Only one catalog match is admissible.
-        const classMatches = fromImage ? [] : Array.from(byClass).filter(([name, key]) => key && hasClass(panel, name));
-        const key = fromImage || (classMatches.length === 1 ? classMatches[0][1] : undefined);
-        if (known.has(key)) keys.add(key);
+        count('slots');
+        if (panel.visible === false || hasClass(panel, 'isHidden') || hasClass(panel, 'Locked') || hasClass(panel, 'isTier0')) {
+          count('concealed');
+          continue;
+        }
+        if (!hasClass(panel, 'hasAbility')) {
+          count('placeholder');
+          continue;
+        }
+
+        const artwork = slotArtwork(panel);
+        if (artwork.size) count('images');
+        const matches = new Set();
+        let ambiguous = false;
+        for (const image of artwork) {
+          const key = byArtwork.get(image);
+          if (key) matches.add(key);
+          if (key === null) ambiguous = true;
+        }
+        if (!matches.size) for (const [name, key] of byClass) {
+          if (!hasClass(panel, name)) continue;
+          if (key) matches.add(key);
+          if (key === null) ambiguous = true;
+        }
+        // A stock class can resolve a shared picture. Conflicting IDs across
+        // image accessors cannot prove this slot.
+        if (matches.size > 1 || (!matches.size && ambiguous)) {
+          count('ambiguous');
+          continue;
+        }
+        const key = matches.values().next().value;
+        if (!known.has(key)) {
+          count('unmapped');
+          continue;
+        }
+        keys.add(key);
+        count('matched');
       }
     }
     return populated ? Array.from(keys).sort() : null;
@@ -277,10 +331,11 @@
     }
 
     function readDeaths() {
-      let hud = null, localDead = false;
+      let hud = null, localDead = false, training = false;
       try {
         const view = inspectHud();
         hud = view.hud;
+        training = view.training;
         updateMatch(view);
         if (live && !view.terminal && !view.spectator) {
           const candidates = findClass(view.container, 'LocalPlayer')
@@ -292,7 +347,7 @@
       } catch (_) {
         // The HUD can be replaced between observing the native panels.
       }
-      return {hud, matchEpoch, deathCount, localDead, localHero, matchSecond:lastSecond};
+      return {hud, matchEpoch, deathCount, localDead, localHero, matchSecond:lastSecond, training};
     }
 
     function read() {
@@ -302,8 +357,11 @@
       let training = false;
       let minute;
       let ownHudItems;
+      let allies;
       let localDead = false;
-      if (live) diagnostic.inventory = {rows:0, nonempty:0, cached:0, errors:0};
+      const freshInventory = new Set();
+      if (live) diagnostic.inventory = {rows:0, nonempty:0, cached:0, errors:0, slots:0, placeholder:0,
+        concealed:0, images:0, unmapped:0, ambiguous:0, matched:0};
 
       function snapshot(reason, ownHero = null, enemyHeroes = []) {
         const own = ownHero && ownHero.name;
@@ -321,10 +379,10 @@
           const cached = seenInventories.get(hero.key + ':' + occurrence);
           if (!cached) return null;
           const ageSeconds = Math.max(0, Math.floor((Date.now() - cached.time) / 30000) * 30);
-          if (ageSeconds) diagnostic.inventory.cached += 1;
+          if (!freshInventory.has(hero.key + ':' + occurrence)) diagnostic.inventory.cached += 1;
           return {items:cached.items, inventory:'partial', ageSeconds};
         });
-        return {own, enemies, ready, training, key, reason, diagnostic, minute, enemyLoadouts, ownHudItems, matchEpoch,
+        return {own, allies, enemies, ready, training, key, reason, diagnostic, minute, enemyLoadouts, ownHudItems, matchEpoch,
           deathCount, localDead, localHero, matchSecond:lastSecond};
       }
 
@@ -426,6 +484,13 @@
         }
 
         const enemies = [];
+        if (live) {
+          allies = teams[1 - enemySide].cards.filter(card => card.visible !== false && !hasClass(card, 'LocalPlayer'))
+            .flatMap(card => {
+              const hero = resolveCard(card);
+              return hero && hero !== own ? [hero.name] : [];
+            }).slice(0,5);
+        }
         const seen = new Set();
         const occurrences = new Map();
         if (live && !respawn && localCard) {
@@ -445,13 +510,14 @@
             occurrences.set(hero.key, occurrence);
             const slot = hero.key + ':' + occurrence;
             try {
-              const visible = inventoryItems(card, byArtwork, byClass, known);
+              const visible = inventoryItems(card, byArtwork, byClass, known, diagnostic.inventory);
               if (visible !== null) {
                 diagnostic.inventory.rows += 1;
                 if (visible.length) {
                   diagnostic.inventory.nonempty += 1;
                   seenInventories.set(slot, {items:visible, time:Date.now()});
-                } else seenInventories.delete(slot);
+                  freshInventory.add(slot);
+                }
               }
             } catch (_) { diagnostic.inventory.errors += 1; }
           }
@@ -462,11 +528,12 @@
             (!own || own === lastComplete.own) && enemySide === lastComplete.enemySide &&
             enemies.every(hero => lastComplete.enemies.includes(hero))) {
           diagnostic.evidence = 'respawn-cache';
+          allies = lastComplete.allies;
           return snapshot('', lastComplete.own, lastComplete.enemies);
         }
         if (!own) return snapshot('own', null, enemies);
         if (!training && enemies.length < 6) return snapshot(enemies.length ? 'partial' : 'roster', own, enemies);
-        if (!training) lastComplete = {topBar, container, own, enemies, enemySide};
+        if (!training) lastComplete = {topBar, container, own, allies, enemies, enemySide};
         return snapshot('', own, enemies);
       } catch (error) {
         // The engine can replace the HUD between calls during a level transition.

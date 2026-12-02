@@ -21,7 +21,7 @@ export function patchShop(text) {
   text = replaceOnce(text, '</styles>',
     '<include src="s2r://panorama/styles/citadel_shop_mod_view.vcss" />\n\t\t' +
     `<include src="s2r://${styles}/shop.vcss" />\n\t</styles>\n\t<scripts>\n` +
-    ['data','engine','roster','stock-items','items','death-report','shop'].map(name => `\t\t<include src="s2r://${scripts}/${name}.vjs" />`).join('\n') + '\n\t</scripts>');
+    ['data','engine','roster','stock-items','items','death-report','telemetry','shop'].map(name => `\t\t<include src="s2r://${scripts}/${name}.vjs" />`).join('\n') + '\n\t</scripts>');
   const nav = `\n\t\t\t\t\t\t<Panel id="DeadlockCounterNav" class="NavigationButton" onmouseactivate="DeadlockCounterOpen()" onmouseover="CitadelUIShowTextTooltip( 'Контрпредметы' )" onmouseout="CitadelUIHideTextTooltip()">\n` +
     ['Background','EdgeOverlay','Icon'].map(name => `\t\t\t\t\t\t\t<Panel class="ShopNavigationTab ShopNavigationTab${name}" />`).join('\n') + '\n\t\t\t\t\t\t</Panel>';
   text = replaceOnce(text, /(\n\s*<\/Panel>\s*)(<Panel id="ShopModListsContainer")/, `${nav}$1$2`);
@@ -31,8 +31,8 @@ export function patchShop(text) {
 
 async function main() {
   const {values} = parseArgs({options:{
-    game:{type:'string'}, compiler:{type:'string'}, 'data-only':{type:'boolean'},
-    output:{type:'string'}, catalogue:{type:'string'}, live:{type:'boolean'}, 'reference-abilities':{type:'string'},
+    game:{type:'string'}, compiler:{type:'string'},
+    output:{type:'string'}, live:{type:'boolean'}, 'reference-abilities':{type:'string'},
     'data-dir':{type:'string'}, 'build-dir':{type:'string'},
   }});
   const game = values.game ?? process.env.DEADLOCK_DIR;
@@ -61,15 +61,9 @@ async function main() {
   if (dataClient !== client && !(dataClient === '6860' && client === '6864')) {
     throw new Error(`Catalog ${data.metadata.clientVersion} and installed client ${client} differ`);
   }
-  const compile = (directory, name, addon) => {
-    const output = join(dist, name);
-    run(['panorama','compile','--addon',addon,'--output',output,join(build, directory)]);
-    console.log(`${output}\n${run(['vpk','list',output]).trim()}`);
-  };
-  compile('data', 'Counter Items - Data.vpk', 'deadlock_counter_data');
-  if (values['data-only']) return;
-
   const ui = join(build, 'engine');
+  if (files.engine !== join(ui, scripts, 'engine.js')) throw new Error('Unexpected engine output directory');
+  copyFileSync(files.data, join(ui, scripts, 'data.js'));
   const stock = run(['panorama','decompile','--archive',archive,`${layout}.vxml_c`]);
   const target = join(ui, `${layout}.xml`);
   mkdirSync(dirname(target), {recursive:true});
@@ -86,26 +80,25 @@ async function main() {
     '$.GetContextPanel().DeadlockCounterStockClasses = ' + JSON.stringify(stockClasses) + ';\n' +
     (stockIcons ? '$.GetContextPanel().DeadlockCounterStockIcons = ' + JSON.stringify(stockIcons) + ';\n' : '') +
     '$.GetContextPanel().DeadlockCounterClientVersion = ' + Number(client) + ';\n', 'utf8');
-  for (const relative of [`${scripts}/roster.js`,`${scripts}/items.js`,`${scripts}/death-report.js`,`${scripts}/shop.js`,`${styles}/shop.css`]) {
+  for (const relative of [`${scripts}/roster.js`,`${scripts}/items.js`,`${scripts}/death-report.js`,`${scripts}/telemetry.js`,`${scripts}/shop.js`,`${styles}/shop.css`]) {
     const path = join(ui, relative);
     mkdirSync(dirname(path), {recursive:true});
     copyFileSync(join(root, 'mod', relative), path);
   }
-  if (files.engine !== join(ui, scripts, 'engine.js')) throw new Error('Unexpected engine output directory');
-  const source = values.catalogue ? resolve(values.catalogue) :
-    join(root, 'mod/backgrounds/concepts/compass-02-sale-circular-sage.png');
   const images = join(ui, 'panorama/images/deadlock_counter');
   const templatePath = 'panorama/images/items/vitality/healbane_psd.vtex_c';
   const templates = join(build, 'texture-template');
   run(['vpk','unpack',archive,templates,templatePath]);
-  for (const [name, artwork] of [
-    ['catalogue', source],
-    ['case-files', join(root, 'mod/backgrounds/concepts/hero-01-case-files-sage.png')],
+  for (const [texture, source] of [
+    ['sales-flyer', 'counter-items-sales-050.png'],
+    ['case-files', 'counter-items-case-files-050.png'],
   ]) {
     execFileSync('python', ['-B', join(root, 'scripts', 'compile-panorama-background.py'),
-      artwork, join(images, `${name}.vtex_c`), join(templates, templatePath)]);
+      join(root, 'mod/backgrounds/concepts', source), join(images, `${texture}.vtex_c`), join(templates, templatePath)]);
   }
-  compile('engine', 'Counter Items - UI.vpk', 'deadlock_counter');
+  const output = join(dist, 'Counter Items.vpk');
+  run(['panorama','compile','--addon','deadlock_counter','--output',output,ui]);
+  console.log(`${output}\n${run(['vpk','list',output]).trim()}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

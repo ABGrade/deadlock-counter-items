@@ -5,6 +5,7 @@ import test from 'node:test';
 import { patchShop } from '../scripts/build-panorama-mod.mjs';
 
 const code = readFileSync(new URL('../mod/panorama/scripts/deadlock_counter/shop.js', import.meta.url), 'utf8');
+const styles = readFileSync(new URL('../mod/panorama/styles/deadlock_counter/shop.css', import.meta.url), 'utf8');
 
 class Panel {
   constructor(parent = null) {
@@ -33,22 +34,35 @@ class Panel {
   SetImage(path) { this.image = path; }
 }
 
-function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = false, recap) {
+function setNativeShopOpen(shop, open) {
+  shop.SetHasClass('gShopOpen', open);
+  shop.events.StyleClassesChanged();
+}
+
+function runScheduled(scheduled) {
+  const [id, callback] = [...scheduled][0];
+  scheduled.delete(id);
+  callback();
+}
+
+function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = false, recap, initiallyOpen = !live, telemetry) {
   const shop = new Panel();
   shop.AddClass('showingFavorites');
+  shop.SetHasClass('gShopOpen', initiallyOpen);
   const root = new Panel(shop);
   shop.FindChildTraverse = id => id === 'DeadlockCounterPanel' ? root : null;
   const names = ['Haze', 'Mina', 'Abrams', 'Lash', 'Bebop', 'Ivy', 'Wraith'];
   shop.DeadlockCounterData = {schema:1, heroes:names.map(name => ({name, minimap:'minimap/' + name}))};
   shop.DeadlockCounterItems = itemAdapter;
-  const empty = {best:[], next:[], specialist:[]};
+  const empty = {best:[], defense:[], hybrid:[]};
   const phase = {sections:{1600:empty,3200:empty,6400:{
-    best:items.slice(0, 2), next:items.slice(2, 6), specialist:items.slice(6),
+    best:items.slice(0, 2), defense:items.slice(2, 6), hybrid:items.slice(6),
   }}, byHero:Object.fromEntries([1600, 3200, 6400].map(budget => [budget,
     Object.fromEntries(names.map(name => [name, items.filter(item => item.cost <= budget)])),
   ]))};
   const batch = {phases:{any:phase}};
   let calls = 0;
+  let rosterReads = 0;
   let input;
   shop.DeadlockCounterEngine = {calculate(_data, _snapshot, phases) {
     assert.deepEqual(Array.from(phases), ['any']);
@@ -57,36 +71,156 @@ function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = f
   }};
   if (live) {
     shop.DeadlockCounterData.live = {schema:1};
+    shop.DeadlockCounterTelemetry = telemetry;
     shop.DeadlockCounterEngine.beginLive = function* (_data, snapshot) {
       calls += 1;
       input = snapshot;
-      yield;
-      return {...batch, diagnostic:{scenarioCount:12}};
+      for (let step = 0; step < (snapshot.modelYieldsFixture ?? 1); step += 1) yield;
+      if (snapshot.failedModelFixture) throw new RangeError('Fixture runtime failure');
+      return {...batch, diagnostic:{scenarioCount:12,
+        partialInventories:(snapshot.enemyLoadouts ?? []).filter(entry => entry?.items.length).length,
+        deathHistory:{count:snapshot.deaths?.length ?? 0}}};
     };
   }
   shop.DeadlockCounterDeathReport = recap && {read:() => recap.reading};
-  shop.DeadlockCounterRoster = {create:() => ({read:() => ({...snapshot}),
+  shop.DeadlockCounterRoster = {create:() => ({read:() => { rosterReads += 1; return {...snapshot}; },
     readDeaths:recap && (() => ({...recap.status})), heroFromArtwork:recap && (() => 'Wraith')})};
   const scheduled = new Map();
+  const background = new Map();
   const messages = [];
   let timer = 0;
+  let backgroundDelay;
   const $ = {
     GetContextPanel:() => shop,
     CreatePanel:(_, parent) => {
       const child = new Panel(parent);
       if (withLayout) {
+        child.actuallayoutwidth = 1101;
+        child.actuallayoutheight = 963;
+        child.actualxoffset = 36.44;
+        child.actualyoffset = 611.75;
+        child.actualuiscale_x = 1.25;
+        child.actualuiscale_y = 1.25;
         child.SetPositionInPixels = (...position) => { child.position = position; };
       }
       return child;
     },
-    Schedule:(_, callback) => { scheduled.set(++timer, callback); return timer; },
-    CancelScheduled:id => scheduled.delete(id),
+    Schedule:(delay, callback) => {
+      if (delay >= 1) backgroundDelay = delay;
+      (delay >= 1 ? background : scheduled).set(++timer, callback);
+      return timer;
+    },
+    CancelScheduled:id => { scheduled.delete(id); background.delete(id); },
     RegisterEventHandler:(name, target, callback) => { target.events[name] = callback; },
     Msg:message => messages.push(message),
   };
   runInNewContext(code, {$});
-  return {shop, root, scheduled, messages, calls:() => calls, input:() => input};
+  if (initiallyOpen) runScheduled(scheduled);
+  return {shop, root, scheduled, background, messages, calls:() => calls, reads:() => rosterReads, input:() => input,
+    backgroundDelay:() => backgroundDelay};
 }
+
+test('a countdown HUD warms the cache before shop opening and age or wallet changes do not restart it', () => {
+  const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:0,
+    diagnostic:{phase:'countdown'}, enemyLoadouts:[{items:['upgrade_metal_skin'], inventory:'partial', ageSeconds:0}]};
+  let stockReads = 0;
+  const adapter = {ownedLoadout:() => { stockReads += 1; return {items:[], souls:600}; }, hideTooltip() {}, bindTooltip() {}};
+  const {shop, root, background, scheduled, calls, reads} = fixture(snapshot,
+    [{name:'Ready', cost:1600, hits:[]}], adapter, false, true);
+  const cards = () => root.FindChildrenWithClassTraverse('DCItemName').map(card => card.text);
+  assert.equal(background.size, 1);
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(calls(), 1);
+  assert.equal(stockReads, 0);
+  assert.equal(root.children.length, 0);
+  snapshot.minute = 4;
+  snapshot.enemyLoadouts[0].ageSeconds = 30;
+  runScheduled(background);
+  assert.equal(scheduled.size, 0);
+  assert.equal(calls(), 1);
+  setNativeShopOpen(shop,true);
+  shop.DeadlockCounterApp.open();
+  assert.deepEqual(cards(), ['Ready']);
+  assert.equal(reads(), 3);
+  assert.equal(stockReads, 1);
+  assert.equal(background.size, 1);
+  assert.equal(scheduled.size, 0);
+  snapshot.minute = 5;
+  runScheduled(background);
+  assert.deepEqual(cards(), ['Ready']);
+  assert.equal(root.FindChildrenWithClassTraverse('DCEvidence').length, 0);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(calls(), 2);
+});
+
+test('a late HUD gets a bounded early retry before the ordinary background interval', () => {
+  const snapshot = {ready:false, own:null, enemies:[], reason:'hud', matchEpoch:1, diagnostic:{phase:'hud'}};
+  const {shop, root, background, scheduled, calls, backgroundDelay} = fixture(snapshot,
+    [{name:'Ready', cost:1600, hits:[]}], undefined, false, true);
+  for (let retry = 0; retry < 4; retry++) {
+    runScheduled(background);
+    assert.equal(backgroundDelay(), 2);
+    assert.equal(scheduled.size, 0);
+  }
+  runScheduled(background);
+  assert.equal(backgroundDelay(), 15);
+  Object.assign(snapshot, {ready:true, training:true, own:'Haze', enemies:['Mina'], reason:''});
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(calls(), 1);
+  setNativeShopOpen(shop,true);
+  shop.DeadlockCounterApp.open();
+  assert.equal(root.FindChildrenWithClassTraverse('DCItemName')[0].text, 'Ready');
+  assert.equal(scheduled.size, 0);
+});
+
+test('pending work drops on identity changes and never renders another match or hero', () => {
+  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13,
+    modelYieldsFixture:6};
+  const {shop, root, background, scheduled, calls, input} = fixture(snapshot,
+    [{name:'Prior', cost:1600, hits:[]}], undefined, false, true);
+  assert.equal(background.size, 1);
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  const cards = () => root.FindChildrenWithClassTraverse('DCItemName').map(card => card.text);
+  setNativeShopOpen(shop,true);
+  shop.DeadlockCounterApp.open();
+  assert.deepEqual(cards(), ['Prior']);
+  setNativeShopOpen(shop,false);
+  snapshot.enemyLoadouts = [{items:['upgrade_metal_skin'], inventory:'partial', ageSeconds:0}];
+  runScheduled(background);
+  runScheduled(scheduled);
+  assert.equal(calls(), 2);
+  assert.equal(scheduled.size, 1);
+  Object.assign(snapshot, {own:'Wraith', matchEpoch:2});
+  setNativeShopOpen(shop,true);
+  shop.DeadlockCounterApp.open();
+  assert.deepEqual(cards(), []);
+  assert.equal(scheduled.size, 1);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(calls(), 3);
+  assert.equal(input().own, 'Wraith');
+  assert.equal(input().matchEpoch, 2);
+  assert.deepEqual(cards(), ['Prior']);
+});
+
+test('warm recommendations distinguish hidden own inventory from selling the last item', () => {
+  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], matchEpoch:1,
+    ownHudItems:['upgrade_metal_skin']};
+  const {background, scheduled, calls, input} = fixture(snapshot, [], undefined, false, true);
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.deepEqual(Array.from(input().ownLoadout.items), ['upgrade_metal_skin']);
+  snapshot.ownHudItems = undefined;
+  runScheduled(background);
+  assert.equal(scheduled.size, 0);
+  snapshot.ownHudItems = [];
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(calls(), 2);
+  assert.deepEqual(Array.from(input().ownLoadout.items), []);
+});
 
 test('stock death is captured while shop is closed, included once, and cleared for the next match', () => {
   const hud = new Panel();
@@ -111,17 +245,19 @@ test('stock death is captured while shop is closed, included once, and cleared f
   assert.equal(scheduled.size, 0);
   recap.status.localDead = false;
   hud.events.StyleClassesChanged();
+  setNativeShopOpen(shop, true);
   shop.DeadlockCounterApp.open();
   while (scheduled.size) tick();
   assert.equal(input().deaths.length, 1);
   assert.equal(input().deaths[0].sources[0].slot, '1');
   assert.equal(input().deaths[0].ageSeconds, 30);
   assert.ok(messages.some(message => message.includes('"sample":"captured"')));
-  shop.DeadlockCounterApp.close();
+  setNativeShopOpen(shop, false);
   snapshot.matchEpoch = 2;
   recap.status.matchEpoch = 2;
   recap.status.deathCount = 0;
   hud.events.StyleClassesChanged();
+  setNativeShopOpen(shop, true);
   shop.DeadlockCounterApp.open();
   while (scheduled.size) tick();
   assert.equal(input().deaths, undefined);
@@ -149,10 +285,11 @@ test('late stock recap gets only one extra capture window when it becomes visibl
   assert.equal(scheduled.size, 1);
   recap.reading = {total:1000, damage:{weapon:820, spirit:180}, sources:[]};
   flush();
+  setNativeShopOpen(shop, true);
   shop.DeadlockCounterApp.open();
   flush();
   assert.equal(input().deaths.length, 1);
-  shop.DeadlockCounterApp.close();
+  setNativeShopOpen(shop, false);
 
   recap.status.localDead = false;
   hud.events.StyleClassesChanged();
@@ -190,40 +327,118 @@ test('waits for later death counts and keeps repeated native damage at reduced c
     recap.status.localDead = false;
     hud.events.StyleClassesChanged();
   }
+  setNativeShopOpen(shop, true);
   shop.DeadlockCounterApp.open();
   while (scheduled.size) tick();
   assert.deepEqual(Array.from(input().deaths, entry => [entry.id, entry.partial]), [[1, false], [2, true], [3, true]]);
 });
 
-test('new model yields between frames, caches both views, and cancels work on close', () => {
-  const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13};
+test('a later native recap refreshes the same death in the background', () => {
+  const hud = new Panel();
+  const report = new Panel(hud);
+  report.AddClass('ShowingLastLife');
+  hud.FindChildTraverse = id => id === 'CitadelHudDamageReport' ? report : null;
+  const snapshot = {ready:true, training:false, own:'Mina', enemies:['Wraith'], key:'match', matchEpoch:1, minute:15};
+  const recap = {status:{hud,matchEpoch:1,deathCount:1,localDead:true,localHero:'Mina'},
+    reading:{total:1000, damage:{weapon:250,spirit:750}, sources:[]}};
+  const {shop, scheduled, background, input, messages} = fixture(snapshot, [], undefined, false, true, recap);
+  function flush() {
+    while (scheduled.size) {
+      const [id, callback] = [...scheduled][0];
+      scheduled.delete(id);
+      callback();
+    }
+  }
+  flush();
+  setNativeShopOpen(shop, true);
+  shop.DeadlockCounterApp.open();
+  flush();
+  assert.equal(input().deaths[0].sources.length, 0);
+  recap.reading = {...recap.reading, sources:[{artwork:'wraith',total:900}]};
+  report.events.StyleClassesChanged();
+  flush();
+  assert.equal(input().deaths.length, 1);
+  assert.equal(input().deaths[0].sources.length, 0);
+  setNativeShopOpen(shop, false);
+  runScheduled(background);
+  flush();
+  assert.equal(input().deaths[0].sources[0].slot, '1');
+  assert.ok(messages.some(message => message.includes('"sample":"updated"')));
+  report.events.StyleClassesChanged();
+  assert.equal(scheduled.size, 0);
+});
+
+test('the model yields between frames and finishes the same calculation after the shop closes', () => {
+  const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13,
+    modelYieldsFixture:6};
   const item = {name:'Test', cost:3200, hits:[], liveScore:27};
   const {shop, root, calls, scheduled, messages} = fixture(snapshot, [item], undefined, false, true);
   const app = shop.DeadlockCounterApp;
-  const tick = () => {
-    const [id, callback] = [...scheduled][0];
-    scheduled.delete(id);
-    callback();
-  };
+  setNativeShopOpen(shop, true);
   app.open();
   assert.equal(calls(), 0);
-  tick();
+  runScheduled(scheduled);
   assert.equal(calls(), 1);
-  app.close();
-  assert.equal(scheduled.size, 0);
-  app.open();
-  tick();
-  tick();
+  assert.equal(root.FindChildrenWithClassTraverse('DCScore').length, 0);
+  setNativeShopOpen(shop, false);
+  assert.equal(scheduled.size, 1);
+  while (scheduled.size) runScheduled(scheduled);
   assert.ok(messages.some(message => message.includes('"mode":"next-fight"')));
+  setNativeShopOpen(shop, true);
+  app.open();
+  assert.equal(root.FindChildrenWithClassTraverse('DCScore')[0].text,'27/100');
   root.FindChildrenWithClassTraverse('DCWhyButton')[0].events.onactivate();
   assert.ok(root.FindChildrenWithClassTraverse('DCDescription').some(description => description.text.includes('27/100')));
   app.close();
   app.open();
-  assert.equal(calls(), 2);
+  assert.equal(calls(), 1);
   assert.equal(scheduled.size, 0);
 });
 
-test('ordinary shop opening samples and calculates before the counter tab, then notices changed inventories', () => {
+test('a small wallet does not hide a high-tier recommendation or start an extra timer', () => {
+  const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13};
+  const pricey = {name:'Pricey', cost:6400, netCost:6400, walletCost:6400, hits:[]};
+  const upgrade = {name:'Upgrade', cost:6400, netCost:2400, walletCost:2400, upgradeFrom:['Grit'], hits:[]};
+  const affordable = {name:'Affordable', cost:1600, netCost:1600, walletCost:1600, hits:[]};
+  const adapter = {ownedLoadout:() => ({souls:1600}), readSouls:() => 1600,
+    restoreCards:() => [], hideTooltip:() => {}, bindTooltip:() => {}};
+  const {shop, root, calls, scheduled} = fixture(snapshot, [pricey, upgrade, affordable], adapter, false, true);
+  function cards() {
+    return root.FindChildrenWithClassTraverse('DCItemName').map(card => card.text);
+  }
+  setNativeShopOpen(shop, true);
+  shop.DeadlockCounterApp.open();
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(root.FindChildrenWithClassTraverse('DCWalletFilter').length, 0);
+  assert.deepEqual(cards(), ['Pricey','Upgrade','Affordable']);
+  assert.equal(root.FindChildrenWithClassTraverse('DCItemPrice')[1].text, '2 400 душ');
+  root.FindChildrenWithClassTraverse('DCWhyButton')[1].events.onactivate();
+  assert.ok(root.FindChildrenWithClassTraverse('DCDescription').some(note => /6 400.*Grit/.test(note.text)));
+  root.FindChildrenWithClassTraverse('DCControlRow')[0].children[1].events.onactivate();
+  assert.deepEqual(cards(), ['Pricey','Upgrade','Affordable']);
+  assert.equal(calls(), 1);
+  assert.equal(scheduled.size, 0);
+});
+
+test('fallback makes missing live calculation explicit and leaves the score unreported', () => {
+  const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1,
+    minute:13, failedModelFixture:true};
+  const {shop, root, scheduled, messages} = fixture(snapshot, [{name:'Test',cost:3200,hits:[]}], undefined, false, true);
+  setNativeShopOpen(shop, true);
+  shop.DeadlockCounterApp.open();
+  while (scheduled.size) {
+    const [id, callback] = [...scheduled][0];
+    scheduled.delete(id);
+    callback();
+  }
+  assert.ok(messages.some(message=>message.includes('"mode":"fallback"')));
+  const [status] = root.FindChildrenWithClassTraverse('DCStatus');
+  assert.match(status.text, /только состав/);
+  assert.equal(status.BHasClass('DCHidden'), false);
+  assert.equal(root.FindChildrenWithClassTraverse('DCScore').length,0);
+});
+
+test('ordinary shop opening merges local purchases and reuses an unchanged result', () => {
   const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13,
     ownHudItems:['upgrade_metal_skin'], enemyLoadouts:[{items:['upgrade_metal_skin'], inventory:'partial', ageSeconds:0}]};
   const itemAdapter = {ownedLoadout:() => ({items:['upgrade_metal_skin', 'upgrade_counterspell'], souls:3200})};
@@ -265,7 +480,56 @@ test('ordinary shop opening samples and calculates before the counter tab, then 
   assert.equal(scheduled.size, 0);
 });
 
-test('the shop reuses whole-match results across views, budgets and reopening', () => {
+test('only a new native shop opening reads the enemy and starts the next calculation', () => {
+  const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1,
+    minute:13, enemyLoadouts:[null]};
+  let purchases = 0;
+  const adapter = {hideTooltip() {}, bindTooltip() {}, diagnostic() {}, restoreCards:() => [],
+    activate:() => { purchases += 1; return 'sent'; }};
+  const {shop, root, scheduled, calls, reads, input} = fixture(snapshot,
+    [{name:'Test item',cost:1600,hits:[]}], adapter, false, true);
+  const nativeOpen = (open) => {
+    shop.SetHasClass('gShopOpen', open);
+    shop.events.StyleClassesChanged();
+  };
+  function flush() {
+    while (scheduled.size) {
+      const [id, callback] = [...scheduled][0];
+      scheduled.delete(id);
+      callback();
+    }
+  }
+  assert.equal(reads(), 0);
+  nativeOpen(true);
+  flush();
+  assert.equal(calls(), 1);
+  assert.equal(reads(), 1);
+  shop.DeadlockCounterApp.open();
+  root.FindChildrenWithClassTraverse('DCCard')[0].events.onactivate();
+  assert.equal(purchases, 1);
+  snapshot.enemyLoadouts = [{items:['upgrade_metal_skin'],inventory:'partial',ageSeconds:0}];
+  const [views,budgets] = root.FindChildrenWithClassTraverse('DCControlRow');
+  views.children[1].events.onactivate();
+  budgets.children[0].events.onactivate();
+  shop.AddClass('gEditingBuilds');
+  shop.events.StyleClassesChanged();
+  shop.RemoveClass('gEditingBuilds');
+  shop.events.StyleClassesChanged();
+  shop.DeadlockCounterApp.close();
+  shop.DeadlockCounterApp.open();
+  flush();
+  assert.equal(calls(), 1);
+  assert.equal(reads(), 1);
+  assert.deepEqual(input().enemyLoadouts,[null]);
+  nativeOpen(false);
+  nativeOpen(true);
+  flush();
+  assert.equal(calls(), 2);
+  assert.equal(reads(), 2);
+  assert.deepEqual(input().enemyLoadouts,snapshot.enemyLoadouts);
+});
+
+test('the shop reuses results across views and budgets within the same opening', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'first'};
   const {shop, root, calls, scheduled} = fixture(snapshot);
   const app = shop.DeadlockCounterApp;
@@ -278,56 +542,55 @@ test('the shop reuses whole-match results across views, budgets and reopening', 
   app.open();
   assert.equal(calls(),1);
   assert.equal(scheduled.size,0);
-  snapshot.ready = false;
-  app.open();
-  assert.equal(scheduled.size,1);
-  app.close();
-  assert.equal(scheduled.size,0);
-  snapshot.ready = true;
-  app.open();
-  assert.equal(calls(),1);
   snapshot.key = 'changed';
   app.open();
-  assert.equal(calls(),2);
+  assert.equal(calls(),1);
   shop.RemoveClass('showingFavorites');
   shop.AddClass('showingArmor');
   shop.events.StyleClassesChanged();
   assert.ok(!shop.BHasClass('DCOpen'));
   app.open();
+  assert.equal(calls(),1);
+  setNativeShopOpen(shop,false);
+  setNativeShopOpen(shop,true);
+  runScheduled(scheduled);
   assert.equal(calls(),2);
 });
 
-test('both views expose the budget and switch between the circular and Case Files', () => {
+test('switching views shows its own brochure artwork and preserves the budget', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'modes'};
   const items = [{name:'Cheap', cost:1600, hits:[]}, {name:'Expensive', cost:6400, hits:[]}];
   const {shop, root} = fixture(snapshot, items);
   shop.DeadlockCounterApp.open();
   const [background, toolbar, body] = root.children;
-  const [art, caseFiles] = background.FindChildrenWithClassTraverse('DCCatalogueImage');
+  const artwork = background.FindChildrenWithClassTraverse('DCCatalogueImage');
+  assert.equal(artwork.length, 2);
+  const [flyer, caseFiles] = artwork;
   const [views, budgets] = toolbar.FindChildrenWithClassTraverse('DCControlRow');
   assert.equal(views.children.length, 2);
   assert.equal(budgets.children.length, 3);
   assert.equal(background.GetParent(), root);
+  assert.equal(flyer.image, 's2r://panorama/images/deadlock_counter/sales-flyer.vtex');
+  assert.ok(!flyer.BHasClass('DCHidden'));
   assert.equal(caseFiles.image, 's2r://panorama/images/deadlock_counter/case-files.vtex');
-  assert.ok(!art.BHasClass('DCHidden'));
   assert.ok(caseFiles.BHasClass('DCHidden'));
   views.children[1].events.onactivate();
-  assert.ok(art.BHasClass('DCHidden'));
+  assert.ok(flyer.BHasClass('DCHidden'));
   assert.ok(!caseFiles.BHasClass('DCHidden'));
   assert.ok(!budgets.BHasClass('DCHidden'));
   assert.equal(body.FindChildrenWithClassTraverse('DCItemSlot').length, 2);
   budgets.children[0].events.onactivate();
   assert.equal(body.FindChildrenWithClassTraverse('DCItemSlot').length, 1);
   views.children[0].events.onactivate();
-  assert.ok(!art.BHasClass('DCHidden'));
+  assert.ok(!flyer.BHasClass('DCHidden'));
   assert.ok(caseFiles.BHasClass('DCHidden'));
   assert.ok(budgets.children[0].BHasClass('DCSelected'));
 });
 
-test('the hero view shows up to six ranked item columns and refreshes after new bots', () => {
+test('the hero view shows new bots on the next native shop opening', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Abrams'], key:'one'};
   const items = [{name:'First', cost:3200, hits:[]}, {name:'Second', cost:1600, hits:[]}];
-  const {shop, root, calls} = fixture(snapshot, items);
+  const {shop, root, calls, scheduled} = fixture(snapshot, items);
   shop.DeadlockCounterApp.open();
   const [views, budgets] = root.FindChildrenWithClassTraverse('DCControlRow');
   views.children[1].events.onactivate();
@@ -335,6 +598,12 @@ test('the hero view shows up to six ranked item columns and refreshes after new 
   const team = ['Abrams','Mina','Lash','Bebop','Ivy','Wraith'];
   Object.assign(snapshot, {enemies:team, key:'six'});
   budgets.children[2].events.onactivate();
+  assert.equal(calls(), 1);
+  assert.equal(root.FindChildrenWithClassTraverse('DCHeroColumn').length, 1);
+  setNativeShopOpen(shop,false);
+  setNativeShopOpen(shop,true);
+  runScheduled(scheduled);
+  shop.DeadlockCounterApp.open();
   assert.equal(calls(), 2);
   assert.deepEqual(root.FindChildrenWithClassTraverse('DCHeroName').map(heading => heading.text), team);
   const columns = root.FindChildrenWithClassTraverse('DCHeroColumn');
@@ -349,9 +618,11 @@ test('the hero view shows up to six ranked item columns and refreshes after new 
   }
 });
 
-test('blank paper absorbs pointer activation and the stock catalog regains input on exit', () => {
+test('transparent paper edges absorb pointer activation and the stock catalog regains input on exit', () => {
+  const [, backing] = styles.match(/\.DCBackground\s*\{([^}]+)\}/);
+  assert.doesNotMatch(backing, /\bbackground(?:-[\w-]+)?\s*:/);
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'input'};
-  const {shop, root, messages} = fixture(snapshot);
+  const {shop, root} = fixture(snapshot);
   const stock = new Panel(root.GetParent());
   stock.id = 'ShopModsFiltered';
   stock.hittest = false;
@@ -366,8 +637,6 @@ test('blank paper absorbs pointer activation and the stock catalog regains input
   assert.ok(stock.BHasClass('DCSuppressedStock'));
   assert.equal(root.hittestchildren, true);
   toolbar.FindChildrenWithClassTraverse('DCControlRow')[0].children[1].events.onactivate();
-  root.FindChildrenWithClassTraverse('DCDebug')[0].events.onactivate();
-  assert.ok(messages.some(message => message.includes('"stockPointer":[["ShopModsFiltered",false,false]]')));
   app.open();
   shop.RemoveClass('showingFavorites');
   shop.AddClass('showingArmor');
@@ -388,17 +657,44 @@ test('stock tab activation and cancel remain native events', () => {
   assert.ok(result.includes(cancel));
 });
 
-test('coverage counts multiple training slots occupied by the same hero', () => {
+test('team cards do not show inventory diagnostics or enemy coverage counters', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina','Mina','Lash'], key:'duplicates'};
-  const item = {name:'Slowing Hex', category:'spirit', cost:1600, hits:[{name:'Mina'}]};
-  const {shop, root} = fixture(snapshot, [item]);
+  const item = {name:'Slowing Hex', category:'spirit', cost:1600, hits:[{name:'Mina'}], liveScore:58};
+  const {shop, root, scheduled} = fixture(snapshot, [item], undefined, false, true);
+  setNativeShopOpen(shop, true);
+  while (scheduled.size) runScheduled(scheduled);
   shop.DeadlockCounterApp.open();
-  const results = root.children[2].children[0];
-  const card = results.FindChildrenWithClassTraverse('DCCatalogue_best')[0].children[0];
-  assert.equal(card.children.find(child => child.BHasClass('DCCoverage')).text,'2/3');
+  assert.equal(root.FindChildrenWithClassTraverse('DCEvidence').length, 0);
+  assert.equal(root.FindChildrenWithClassTraverse('DCCoverage').length, 0);
+  assert.equal(root.FindChildrenWithClassTraverse('DCScore')[0].text, '58/100');
 });
 
-test('team items use horizontal rows and expose a separate recommendation note', () => {
+test('team cards snap populated brochure sections to physical pixels after layout', () => {
+  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'layout'};
+  const items = Array.from({length:7}, (_, index) => ({name:'Item ' + index, cost:1600, hits:[]}));
+  const {shop, root, scheduled} = fixture(snapshot, items, undefined, true);
+  shop.DeadlockCounterApp.open();
+  assert.equal(scheduled.size, 1);
+  runScheduled(scheduled);
+  const rows = root.FindChildrenWithClassTraverse('DCTeamGroup');
+  assert.equal(rows.length, 3);
+  for (const row of rows) assert.deepEqual(row.position, [36 / 1.25, 612 / 1.25, 0]);
+});
+
+test('hero portraits follow each illustrated frame in enemy slot order', () => {
+  const enemies = ['Mina', 'Abrams', 'Lash', 'Bebop', 'Ivy', 'Wraith'];
+  const snapshot = {ready:true, training:false, own:'Haze', enemies, key:'hero-frames'};
+  const {shop, root} = fixture(snapshot);
+  shop.DeadlockCounterApp.open();
+  root.FindChildrenWithClassTraverse('DCControlRow')[0].children[1].events.onactivate();
+  const headings = root.FindChildrenWithClassTraverse('DCHeroHeading');
+  assert.deepEqual(headings.map((heading, index) => heading.BHasClass('DCHeroHeadingSlot' + (index + 1))),
+    [true, true, true, true, true, true]);
+  assert.deepEqual(root.FindChildrenWithClassTraverse('DCHeroIcon').map(icon => icon.image),
+    enemies.map(hero => 'minimap/' + hero));
+});
+
+test('team groups show the priority, defense and offensive recommendations in order', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'rows'};
   const items = Array.from({length:7}, (_, index) => ({
     name:'Item ' + index, category:'spirit', cost:1600, hits:[{name:'Mina', interactions:[{tip:'Interrupts escape'}]}],
@@ -406,36 +702,50 @@ test('team items use horizontal rows and expose a separate recommendation note',
   const {shop, root} = fixture(snapshot, items);
   shop.DeadlockCounterApp.open();
   const [results, note] = root.children[2].children;
-  const [firstRow, secondRow, specialist] = results.FindChildrenWithClassTraverse('DCTierRow');
-  const [art] = root.FindChildrenWithClassTraverse('DCCatalogueImage');
-  assert.equal(art.image, 's2r://panorama/images/deadlock_counter/catalogue.vtex');
-  assert.equal(art.hittest, false);
-  assert.equal(firstRow.children.length, 2);
-  assert.equal(secondRow.children.length, 4);
-  assert.equal(specialist.children.length, 1);
-  const why = firstRow.children[0].children.find(child => child.BHasClass('DCWhyButton'));
+  const groups = results.FindChildrenWithClassTraverse('DCTeamGroup');
+  const [paper] = results.FindChildrenWithClassTraverse('DCCatalogue');
+  assert.ok(groups.every(group => group.GetParent() === paper));
+  assert.ok(groups.every((group, index) => group.BHasClass('DCTeamGroup_' + ['best','defense','hybrid'][index])));
+  assert.equal(paper.FindChildrenWithClassTraverse('DCTeamTitle').length, 0);
+  assert.equal(paper.FindChildrenWithClassTraverse('DCTeamDescription').length, 0);
+  assert.deepEqual(groups.map(group => group.FindChildrenWithClassTraverse('DCItemName').map(card => card.text)),
+    [['Item 0','Item 1'], ['Item 2','Item 3','Item 4','Item 5'], ['Item 6']]);
+  const [why] = groups[0].FindChildrenWithClassTraverse('DCWhyButton');
   why.events.onactivate();
   assert.ok(!note.BHasClass('DCHidden'));
   assert.ok(note.children.some(child => child.text === 'Interrupts escape'));
 });
 
-test('team rows snap their coordinates after layout and cancel a pending snap on close', () => {
-  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'pixels'};
-  const {shop, root, scheduled} = fixture(snapshot, [{name:'Item', cost:1600, hits:[]}], undefined, true);
+test('unfilled team groups explain the empty budget without scheduling a layout job', () => {
+  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'budget'};
+  const {shop, root, scheduled} = fixture(snapshot, [{name:'Item', cost:6400, hits:[]}], undefined, true);
   const app = shop.DeadlockCounterApp;
   app.open();
-  const [paper] = root.FindChildrenWithClassTraverse('DCCatalogue');
-  const [row] = paper.FindChildrenWithClassTraverse('DCTierRow');
-  Object.assign(paper, {actuallayoutwidth:1086, actuallayoutheight:858});
-  Object.assign(row, {actualxoffset:32.58, actualyoffset:180.18, actualuiscale_x:1, actualuiscale_y:1});
-  const [[timer, callback]] = scheduled;
-  scheduled.delete(timer);
-  callback();
-  assert.deepEqual(row.position, [33, 180, 0]);
-  app.open();
-  assert.equal(scheduled.size, 1);
-  app.close();
+  assert.equal(root.FindChildrenWithClassTraverse('DCTeamEmpty').length, 2);
+  assert.equal(root.FindChildrenWithClassTraverse('DCItemSlot').length, 1);
+  const [, budgets] = root.FindChildrenWithClassTraverse('DCControlRow');
+  budgets.children[0].events.onactivate();
+  assert.equal(root.FindChildrenWithClassTraverse('DCItemSlot').length, 0);
+  const [notice] = root.FindChildrenWithClassTraverse('DCCatalogueMessage');
+  assert.match(notice.text, /бюджет/i);
+  assert.match(notice.text, /лимит/i);
   assert.equal(scheduled.size, 0);
+});
+
+test('team telemetry emits the same three groups shown on screen', () => {
+  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'team-trace', matchEpoch:1};
+  const items = Array.from({length:7}, (_, index) => ({key:'item-' + index, name:'Item ' + index, cost:1600, hits:[]}));
+  const shown = [];
+  const telemetry = {observe() {}, calculated:() => 5, displayed(_snapshot, id, view, budget, groups) {
+    shown.push({id, view, budget, groups:Array.from(groups, ([key, rows]) => [key, Array.from(rows, item => item.key)])});
+  }};
+  const {shop, scheduled} = fixture(snapshot, items, undefined, false, true, undefined, false, telemetry);
+  setNativeShopOpen(shop,true);
+  shop.DeadlockCounterApp.open();
+  while (scheduled.size) runScheduled(scheduled);
+  assert.deepEqual(shown, [{id:5, view:'team', budget:6400, groups:[
+    ['best',['item-0','item-1']], ['defense',['item-2','item-3','item-4','item-5']], ['hybrid',['item-6']],
+  ]}]);
 });
 
 test('only item activation reaches the shop and only an unmatched item opens the catalog', () => {
@@ -453,7 +763,7 @@ test('only item activation reaches the shop and only an unmatched item opens the
   const {shop, root} = fixture(snapshot, [item], adapter);
   shop.DeadlockCounterApp.open();
   const results = root.children[2].children[0];
-  const slot = results.FindChildrenWithClassTraverse('DCCatalogue_best')[0].children[0];
+  const slot = results.FindChildrenWithClassTraverse('DCItemSlot')[0];
   slot.children.find(child => child.BHasClass('DCWhyButton')).events.onactivate();
   assert.deepEqual(calls, [['tooltip',item.key]]);
   const button = slot.FindChildrenWithClassTraverse('DCCard')[0];
@@ -475,8 +785,8 @@ test('the first shop visit loads the stock catalog before anchoring the counter 
     prepareCatalog() { preparations += 1; return 'requested'; },
     catalogReady() { return true; },
   };
-  const {shop, scheduled, calls, messages} = fixture(snapshot, [], adapter);
-  shop.AddClass('gShopOpen');
+  const {shop, scheduled, calls, messages} = fixture(snapshot, [], adapter, false, false, undefined, false);
+  setNativeShopOpen(shop,true);
   const app = shop.DeadlockCounterApp;
   app.open();
   assert.ok(!shop.BHasClass('DCOpen'));
@@ -484,9 +794,7 @@ test('the first shop visit loads the stock catalog before anchoring the counter 
   shop.RemoveClass('showingFavorites');
   shop.AddClass('showingAllItems');
   shop.events.StyleClassesChanged();
-  const [timer, callback] = scheduled.entries().next().value;
-  scheduled.delete(timer);
-  callback();
+  while (scheduled.size) runScheduled(scheduled);
   assert.ok(shop.BHasClass('DCAnchor_showingAllItems'));
   assert.ok(shop.BHasClass('DCOpen'));
   assert.equal(calls(), 1);
@@ -505,11 +813,16 @@ test('empty training works without a calculation and normal mode waits for six',
   assert.equal(calls(),0);
   assert.equal(scheduled.size,0);
   Object.assign(snapshot, {ready:false, training:false, enemies:['Mina'], key:'pending'});
+  setNativeShopOpen(shop,false);
+  setNativeShopOpen(shop,true);
   app.open();
   assert.equal(calls(),0);
-  assert.equal(scheduled.size,1);
-  app.close();
+  runScheduled(scheduled);
+  assert.equal(scheduled.size,0);
   Object.assign(snapshot, {ready:true, enemies:['Mina','Lash','Bebop','Haze','Victor','Wraith'], key:'full'});
+  setNativeShopOpen(shop,false);
+  setNativeShopOpen(shop,true);
+  runScheduled(scheduled);
   app.open();
   assert.equal(calls(),1);
   assert.equal(scheduled.size,0);
@@ -521,37 +834,40 @@ test('diagnostic messages record changes without logging repeated identical open
   const {shop, messages, scheduled} = fixture(snapshot);
   const app = shop.DeadlockCounterApp;
   app.open();
-  scheduled.values().next().value();
-  app.close();
+  setNativeShopOpen(shop,false);
+  setNativeShopOpen(shop,true);
+  runScheduled(scheduled);
   app.open();
   assert.equal(messages.length, 1);
   assert.match(messages[0], /\[CounterItems 0\.3\] roster .*"hasTopBar":false/);
   Object.assign(snapshot, {reason:'own', diagnostic:{hasTopBar:true}});
-  app.close();
+  setNativeShopOpen(shop,false);
+  setNativeShopOpen(shop,true);
+  runScheduled(scheduled);
   app.open();
   assert.equal(messages.length, 2);
   assert.match(messages[1], /"reason":"own"/);
 });
 
-test('manual diagnostics record native card state and closing records restoration', () => {
+test('only view and budget controls are shown and native navigation logs card restoration', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'sample'};
   const item = {name:'Slowing Hex', key:'upgrade_slow', hits:[]};
   let mounted = false;
   const adapter = {
     hideTooltip() {},
     mount(host) { assert.ok(host.BHasClass('DCItemHost')); mounted = true; return true; },
-    stockSnapshot() { return [{key:item.key, inSlot:mounted, purchased:true}]; },
     restoreCards() {
       if (!mounted) return [];
       mounted = false;
-      return [{before:{key:item.key}, result:'restored'}];
+      return [{key:item.key, result:'restored'}];
     },
   };
   const {shop, root, messages} = fixture(snapshot, [item], adapter);
   shop.DeadlockCounterApp.open();
-  root.FindChildrenWithClassTraverse('DCDebug')[0].events.onactivate();
-  shop.DeadlockCounterApp.close();
-  assert.ok(messages.some(message => message.includes(' sample ') && message.includes('"purchased":true')));
+  const [toolbar] = root.FindChildrenWithClassTraverse('DCSelectors');
+  assert.deepEqual(toolbar.FindChildrenWithClassTraverse('DCControlText').map(label => label.text),
+    ['По составу', 'По героям', 'До 1 600', 'До 3 200', 'До 6 400']);
+  setNativeShopOpen(shop, false);
   assert.ok(messages.some(message => message.includes(' restore ') && message.includes('"result":"restored"')));
   assert.equal(mounted, false);
 });

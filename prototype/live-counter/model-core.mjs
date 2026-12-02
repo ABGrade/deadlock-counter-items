@@ -1,7 +1,7 @@
 import { profiles, russianAliases } from '../../profiles.mjs';
 import { heroRoles } from '../../roles.mjs';
 import { buildThreats, generateScenarios, offensiveStats } from './threats.mjs';
-import { baseItemEffect, itemEffects, MODEL_COVERAGE } from './mechanics.mjs';
+import { baseItemEffect, itemEffects, MODEL_COVERAGE, compareKeys } from './mechanics.mjs';
 import { simulateFight } from './fight.mjs';
 import { cheatDeathMatchup } from './matchup.mjs';
 
@@ -177,7 +177,7 @@ export function createCounterModel({catalog, baseHeroes, components}) {
         focus: number(enemy.focus, `enemies[${index}].focus`, {fallback: 1, min: .25, max: 2}),
         lane: namedField(enemy.lane, `enemies[${index}].lane`), maxHealth, distance,
         resistances: Object.fromEntries(channels.map(channel => [channel,
-          number(enemy.resistances?.[channel], `enemies[${index}].resistances.${channel}`, {fallback: 0, min: -.95, max: .95})])),
+          number(enemy.resistances?.[channel], `enemies[${index}].resistances.${channel}`, {min: -.95, max: .95})])),
         health: number(enemy.health, `enemies[${index}].health`, {max: maxHealth ?? 20000}),
       };
     });
@@ -350,23 +350,22 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     }));
   }
 
-  function fightOutcome(result, own, scenario) {
+  function fightOutcome(result, own, scenario, healthReference) {
     const role = own.role;
     const weights = role === 'support' ? [.34, .10, .14, .26, .16] :
       role === 'frontline' || role === 'initiate' ? [.46, .18, .12, .10, .14] : [.38, .15, .30, .05, .12];
     const allyMax = scenario.allyMaxHealth ?? own.allyMaxHealth;
     const duration = Math.max(.1, scenario.duration ?? scenario.events[scenario.events.length - 1]?.time ?? 1);
     const actions = Number(result.alive) * (1 - clamp01(result.controlSeconds / duration));
-    // Common scales for the two counterfactuals, so extra max HP cannot lower the
-    // value of the same remaining HP and unrelated enemy overkill earns no credit.
+    // Both runs use the starting HP pool with the current loadout for the health term.
     const room = Math.max(1, own.maxHealth);
-    const values = [Number(result.alive), result.alive ? clamp01(result.health / room) : 0,
+    const values = [Number(result.alive), result.alive ? clamp01(result.health / Math.max(1, healthReference)) : 0,
       clamp01((result.damageDealt + result.healingDenied) / room), clamp01(result.allyHealth / allyMax), actions];
     return values.reduce((sum, value, index) => sum + value * weights[index], 0);
   }
 
   const modelEffects = new Map(catalog.items.map(item => [item.key, itemEffects(item)]));
-  const supported = catalog.items.filter(item => modelEffects.get(item.key));
+  const supported = catalog.items.filter(item => item.tier <= 4 && modelEffects.get(item.key));
 
   function ownedComponents(item, owned) {
     const byKey = new Map(owned.map(component => [component.key, component]));
@@ -456,10 +455,11 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     let survivalGain = 0, positiveProbability = 0;
     const watchesBuildup = modelEffects.get(item.key)?.offense?.kind === 'contact-buildup';
     let activationMass = 0, eligibleMass = 0, timingSum = 0;
+    const helpedHeroes = new Set();
     const outcomes = runs.map((result, index) => {
       const scenario = scenarios[index];
       const {probability, importance} = scenario;
-      const candidate = fightOutcome(result, own, scenario);
+      const candidate = fightOutcome(result, own, scenario, baseline[index].healthReference);
       const base = baseline[index].outcome;
       const gain = candidate - base;
       survivalGain += probability * (Number(result.alive) - Number(baseline[index].alive));
@@ -481,6 +481,11 @@ export function createCounterModel({catalog, baseHeroes, components}) {
         successfulActions.set(key, entry);
       }
       const sources = sourcesIn(scenario);
+      if (gain > 1e-8 && importance > 0 && probability > 0) {
+        for (const source of scenario.focusSource ? [scenario.focusSource] : sources) {
+          helpedHeroes.add(eventSources.get(source) ?? source);
+        }
+      }
       const abilities = [...new Set(scenario.events.filter(event => event.kind === 'attack' && event.ability && !event.approximateKit)
         .map(event => event.ability))].slice(0, 4);
       const outcome = {id: scenario.id, probability, importance, candidate, baseline: base, gain,
@@ -495,7 +500,9 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     return {
       ...purchaseRow(item, mode, confidence, scoreExact),
       net, survivalGain: rounds(survivalGain * 100), positiveProbability, actions,
+      helpedHeroes: [...helpedHeroes],
       ...(watchesBuildup ? {buildup:{
+        required:!modelEffects.get(item.key).offense.spiritPenalty,
         activationShare:eligibleMass ? activationMass / eligibleMass : 0,
         seconds:activationMass ? rounds(timingSum / activationMass, 2) : null,
       }} : {}),
@@ -506,8 +513,8 @@ export function createCounterModel({catalog, baseHeroes, components}) {
   }
 
   function compareItems(a, b) {
-    return b.score - a.score || a.netCost - b.netCost || (b.positiveProbability ?? 0) - (a.positiveProbability ?? 0) ||
-      b.scoreExact - a.scoreExact || a.key.localeCompare(b.key);
+    return b.scoreExact - a.scoreExact || a.netCost - b.netCost ||
+      (b.positiveProbability ?? 0) - (a.positiveProbability ?? 0) || compareKeys(a.key, b.key);
   }
 
   function* rankViews(scenarios, own, candidates, threatModel, confidence, allyResponses, review) {
@@ -518,8 +525,10 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     const enemyHealth = Object.fromEntries(threats.map(enemy => [enemy.source,
       {health: enemy.health, maxHealth: enemy.maxHealth, resistances: enemy.resistances}]));
     const initial = yield* simulateSet(scenarios, own, own.itemEntries, enemyHealth, allyResponses);
-    const baseline = initial.map((result, index) => ({outcome: fightOutcome(result, own, scenarios[index]),
-      alive:result.alive, trace:review ? outcomeTrace(result) : undefined}));
+    const baseline = initial.map((result, index) => ({
+      outcome:fightOutcome(result, own, scenarios[index], result.startingMaxHealth), healthReference:result.startingMaxHealth,
+      alive:result.alive, trace:review ? outcomeTrace(result) : undefined,
+    }));
     yield;
     const eventSources = new Map(threats.map(enemy => [enemy.source, enemy.hero]));
     const currentOffense = totalOffense(own.itemEntries);
@@ -553,18 +562,20 @@ export function createCounterModel({catalog, baseHeroes, components}) {
   }
 
   function usable(items, budget, count, currentOnly) {
-    return items.filter(item => item.netCost <= budget && item.score > 0 && item.status !== 'slot-blocked' &&
-      (!item.buildup || item.buildup.activationShare > 0) && (!currentOnly || item.status === 'available')).slice(0, count);
+    return items.filter(item => item.netCost <= budget && item.scoreExact >= .1 && item.status !== 'slot-blocked' &&
+      (!item.buildup?.required || item.buildup.activationShare > 0) && (!currentOnly || item.status === 'available')).slice(0, count);
   }
 
   function forHero(scenarios, source) {
-    const indexes = scenarios.flatMap((scenario, index) => sourcesIn(scenario).includes(source) ? [index] : []);
+    const indexes = scenarios.flatMap((scenario, index) =>
+      (scenario.focusSource ? scenario.focusSource === source : sourcesIn(scenario).includes(source)) ? [index] : []);
     const included = indexes.map(index => scenarios[index]);
     const mass = included.reduce((sum, scenario) => sum + scenario.probability, 0);
     return {mass, indexes, scenarios: mass > 0 ? included.map(scenario => ({...scenario, probability: scenario.probability / mass})) : []};
   }
 
-  function* analyzeIncrementally(input, {review: includeReview = false} = {}) {
+  function* analyzeIncrementally(input, {review: includeReview = false, telemetry: includeTelemetry = false,
+    teamLimit = 10} = {}) {
     const snapshot = normalizeSnapshot(input);
     const {own, calibration, enemies} = snapshot;
     const availableCandidates = snapshot.candidates ?? supported;
@@ -579,12 +590,12 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     const [teamView, ...heroViews] = yield* rankViews(scenarios, own, candidates, threats, confidence, responses, reviewRows);
     const team = teamView.rows;
     const byBudget = Object.fromEntries(snapshot.budgets.map(budget => [budget, {
-      team: usable(team, budget, 10, false), buyNow: usable(team, budget, 10, true),
+      team: usable(team, budget, teamLimit, false), buyNow: usable(team, budget, 10, true),
     }]));
     const byHero = enemies.map((enemy, index) => {
       const conditioned = heroViews[index];
-      // Keep the combo intact. A scenario belongs to every explicitly involved
-      // enemy in the individual view and contributes just once to the team view.
+      // Generated fights use their primary opponent. Manual combos retain each
+      // explicit participant and still contribute just once to the team view.
       return {slot: enemy.slot, hero: enemy.hero, encounterProbability: conditioned.mass,
         byBudget: Object.fromEntries(snapshot.budgets.map(budget =>
         [budget, usable(conditioned.rows, budget, 4, false)]))};
@@ -600,6 +611,12 @@ export function createCounterModel({catalog, baseHeroes, components}) {
         .map(enemy => ({slot: enemy.slot, items: enemy.unknownItems}))},
       team, byBudget, byHero,
     };
+    if (includeTelemetry) {
+      const scoreRows = rows => rows.map(row => [
+        row.key, row.score, Math.round(row.scoreExact * 1000) / 1000, row.netCost, row.status,
+      ]);
+      result.telemetry = {team:scoreRows(team), bySlot:heroViews.map(view => scoreRows(view.rows))};
+    }
     if (reviewRows) {
       const reviews = new Map(reviewRows.map(row => [row.key, row]));
       result.review = {scenarios, items:team.map(row => reviews.get(row.key)),

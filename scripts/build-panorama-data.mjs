@@ -57,6 +57,32 @@ function engineSource(functions, declarations) {
   ${labels}
   const budgets = [1600, 3200, 6400];
 
+  // Offensive counters help apply pressure through damage, anti-heal or on-hit debuffs.
+  // Armor and dedicated interruption such as Disarming Hex and Cursed Relic are defensive.
+  const offensiveCounters = new Set([
+    'upgrade_banshee_slugs', 'upgrade_inhibitor', 'upgrade_proc_silence',
+    'upgrade_healbane', 'upgrade_rupture', 'upgrade_toxic_bullets', 'upgrade_spirit_burn',
+    'upgrade_siphon_bullets', 'upgrade_spirit_snatch', 'upgrade_aprounds', 'upgrade_spirit_sap',
+    'upgrade_withering_whip', 'upgrade_bullet_armor_reduction_aura',
+  ]);
+
+  function teamSections(ranked) {
+    const sections = {best:[], defense:[], hybrid:[]};
+    const seen = new Set();
+    for (const item of ranked) {
+      if (seen.has(item.key)) continue;
+      seen.add(item.key);
+      if (sections.best.length < 2) {
+        sections.best.push(item);
+      } else {
+        const category = offensiveCounters.has(item.key) ? sections.hybrid : sections.defense;
+        if (category.length < 4) category.push(item);
+      }
+      if (sections.defense.length === 4 && sections.hybrid.length === 4) break;
+    }
+    return sections;
+  }
+
   function createModel(data) {
     const {${modelNames.join(', ')}} = data;
     ${functions.replaceAll('Object.hasOwn(', 'Object.prototype.hasOwnProperty.call(')}
@@ -80,19 +106,8 @@ function engineSource(functions, declarations) {
       };
       for (const maxCost of budgets) {
         const ranking = recommend({...settings, maxCost});
-        const shortlist = teamShortlist(ranking);
-        team[maxCost] = shortlist;
-        const best = ranking.featured.filter(item => shortlist.includes(item));
-        const remaining = shortlist.filter(item => !best.includes(item));
-        const dedicated = remaining.filter(item => ranking.precise.includes(item));
-        const general = remaining.filter(item => !dedicated.includes(item));
-        const lower = [...general, ...dedicated];
-        const split = Math.min(4, Math.max(0, lower.length - Math.min(4, dedicated.length)));
-        sections[maxCost] = {
-          best,
-          next:lower.slice(0, split),
-          specialist:lower.slice(split),
-        };
+        team[maxCost] = teamShortlist(ranking);
+        sections[maxCost] = teamSections(teamShortlist(ranking, Infinity));
         byHero[maxCost] = {};
         for (const enemy of enemies) byHero[maxCost][enemy] = recommendForHero({...settings, maxCost}, enemy, 4).shortlist;
       }
@@ -101,7 +116,7 @@ function engineSource(functions, declarations) {
     return {own, enemies, phases};
   }
 
-  $.GetContextPanel().DeadlockCounterEngine = {phaseLabels, intentLabels, styleLabels, budgets, calculate};
+  $.GetContextPanel().DeadlockCounterEngine = {phaseLabels, intentLabels, styleLabels, budgets, calculate, teamSections};
 })();
 `;
 }

@@ -1,6 +1,7 @@
 import { profiles, spiritFromGun } from '../../profiles.mjs';
 import { heroRoles } from '../../roles.mjs';
 import { escapeRating } from './matchup.mjs';
+import { baseItemEffect } from './mechanics.mjs';
 
 // Offline stress cases, not a combat simulator or a fitted win-probability model.
 // Historical purchase marginals cannot establish which items coexist in a build.
@@ -75,9 +76,12 @@ function inventoryEvidence(inputItems, index) {
     items.push(found);
   }
   const stats = { weaponDamage: 0, fireRate: 0, spiritPower: 0, meleeDamage: 0, bonusHealth: 0, bulletLifesteal: 0, spiritLifesteal: 0, healing: 0, cooldown: 0, clipBonus:0 };
+  const damageTaken = {bullet:1, spirit:1, melee:1};
   const score = { bullet: 0, spirit: 0, melee: 0 };
   const evidence = [];
   for (const item of items) {
+    const passive = baseItemEffect(item).passive;
+    for (const channel of CHANNELS) damageTaken[channel] *= 1 - (passive.resistances[channel] ?? 0);
     const {weaponDamage: weapon, fireRate: fire, spiritPower: spirit, meleeDamage: melee} = offensiveStats(item);
     const bulletLife = Math.max(0, sumProps(item, ['BulletLifestealPercent']));
     const spiritLife = Math.max(0, sumProps(item, ['TechLifestealPercent', 'SpiritLifestealPercent']));
@@ -98,15 +102,17 @@ function inventoryEvidence(inputItems, index) {
     stats.clipBonus += prop(item, 'BonusClipSizePercent');
     stats.spiritPower += spirit;
     stats.meleeDamage += melee;
-    stats.bonusHealth += prop(item, 'BonusHealth');
+    stats.bonusHealth += passive.health;
     stats.bulletLifesteal += bulletLife;
     stats.spiritLifesteal += spiritLife;
     stats.cooldown += cd;
+    if (item.key === 'upgrade_aprounds') stats.armorPierceChance = clamp(prop(item, 'ProcChance') / 100, 0, 1);
     stats.healing += Math.max(0, sumProps(item, ['HealthRegen', 'BonusHealthRegen', 'OutOfCombatHealthRegen'])) * .25;
     for (const channel of CHANNELS) score[channel] += itemScore[channel];
     evidence.push({ item: name, cost: number(item.cost), offense: Object.fromEntries(CHANNELS.map(k => [k, round(itemScore[k])])), reason: meleeProc ? 'melee-stat-or-proc' : bulletProc ? 'weapon-proc' : spiritProc ? 'spirit-proc' : 'catalogue-properties' });
   }
-  return { items: items.map(i => i.name), inventoryCost: items.reduce((s, i) => s + number(i.cost), 0), stats, score, evidence, missingItems };
+  return {items:items.map(i => i.name), inventoryCost:items.reduce((s, i) => s + number(i.cost), 0),
+    stats, score, evidence, missingItems, damageTaken};
 }
 
 function deathEvidence(deaths) {
@@ -259,7 +265,9 @@ function inferSlot(input, index, minute, own, slot, source, options = {}) {
     confidence: round(dataConfidence), style: styleOf(distribution), distribution,
     prior, power: round(power), pressure: round(pressure), threatValue: round(pressure),
     distance: input.distance != null ? distanceMeters(input.distance) : distribution.melee >= .34 ? Math.min(7, distanceMeters(profile[0])) : distanceMeters(profile[0]), sameLane,
-    health: round(health), maxHealth: round(maxHealth), souls, resistances: input.resistances,
+    health: round(health), maxHealth: round(maxHealth), souls,
+    resistances:Object.fromEntries(CHANNELS.map(channel => [channel,
+      input.resistances?.[channel] ?? clamp(1 - inv.damageTaken[channel], -.95, .95)])),
     observedContacts: round(effectiveContacts), observationWeight: round(observationWeight),
     latestContactAgeSeconds: Number.isFinite(freshest) ? freshest : null,
     deaths:deaths?.episodes ?? 0, deathChannelWeight:round(deathChannelWeight), deathFocus:round(deathFocus),
@@ -343,15 +351,47 @@ const AUDITED_SCALING = {
   'Holliday:Crackshot:Damage': 1.116,
   'Wraith:Full Auto:MagicDamagePerBullet': .045,
 };
-function scaled(actor, name, key, fallback) {
+function spiritCoefficient(actor, name, key) {
   const entry = ability(actor, name)?.properties?.[key];
-  const scale = number(entry?.scale_function?.stat_scale, AUDITED_SCALING[`${actor.hero}:${name}:${key}`] ?? 0);
-  return value(actor, name, key, fallback) + scale * actor.stats.spiritPower;
+  return number(entry?.scale_function?.stat_scale, AUDITED_SCALING[`${actor.hero}:${name}:${key}`] ?? 0);
+}
+function scaled(actor, name, key, fallback) {
+  return value(actor, name, key, fallback) + spiritCoefficient(actor, name, key) * actor.stats.spiritPower;
+}
+
+// Representative connected casts. Periodic damage uses seconds on the same
+// target, rather than counting a full channel against every opponent.
+/** @type {Record<string, Array<[number,string,string,number]>>} */
+const spiritCasts = {
+  Mina: [[.45,'Rake','Damage',1], [2.4,'Love Bites','BonusDamage',1]],
+  Seven: [[.6,'Lightning Ball','DPS',1.6], [3.8,'Static Charge','Damage',1],
+    [1.8,'Storm Cloud','DPS',.6], [2.4,'Storm Cloud','DPS',.6], [3,'Storm Cloud','DPS',.6],
+    [3.6,'Storm Cloud','DPS',.6], [4.2,'Storm Cloud','DPS',.6], [4.8,'Storm Cloud','DPS',.6]],
+  Pocket: [[.45,'Barrage','DamagePerProjectile',2], [1.35,'Flying Cloak','Damage',1], [2.2,"Enchanter's Satchel",'Damage',1]],
+  Solomon: [[.7,'Setup Bishop','ImpactDamage',1], [1.7,'Rook Battery','Damage',1], [2.7,'Develop Queen','Damage',1]],
+  Calico: [[.5,'Gloom Bombs','Damage',2], [2.2,'Return to Shadows','Damage',1]],
+  'Lady Geist': [[.45,'Essence Bomb','Damage',1], [2,'Malice','HealthToDamage',1]],
+  Yamato: [[.8,'Power Slash','FullChargeDamage',1], [1.9,'Crimson Slash','Damage',1]],
+  Wraith: [[.85,'Card Trick','Damage',1], [2.3,'Telekinesis','Damage',1]],
+};
+
+function ownSpiritCasts(events, actor, target, type, start, rng) {
+  const sequence = spiritCasts[actor.hero];
+  if (!sequence || actor.distribution.spirit < .20) return;
+  for (const [offset, name, key, units] of sequence) {
+    if (type === 'poke' && offset > 1 || name === 'Storm Cloud' && type !== 'sustained') continue;
+    if (name === 'Love Bites' && actor.distribution.bullet < .22) continue;
+    const damage = scaled(actor, name, key, 0) * units * (.68 + rng() * .28);
+    if (damage > 0) events.push({time:start + offset, kind:'output', source:'own', target:'enemy',
+      targetSource:target, ability:name, channel:'spirit', delivery:'spirit', damage, distance:actor.distance});
+  }
 }
 
 function addAttack(events, actor, time, channel, damage, extra = {}) {
   if (damage < 0 || !Number.isFinite(damage)) return;
-  events.push({ time, kind: 'attack', source: actor.source, hero: actor.hero, channel, damage, target: 'self', distance: actor.distance, delivery: channel === 'bullet' ? 'gun' : channel, cueExpectedLead: 0, ...extra });
+  events.push({time, kind:'attack', source:actor.source, hero:actor.hero, channel, damage, target:'self', distance:actor.distance,
+    enemyHasMobility:!!mobilityAttacks[actor.hero] || actor.hero === 'Deadman Danny',
+    delivery:channel === 'bullet' ? 'gun' : channel, cueExpectedLead:0, ...extra});
 }
 
 function dot(events, actor, name, start, seconds, dps, extra = {}) {
@@ -369,6 +409,7 @@ function dot(events, actor, name, start, seconds, dps, extra = {}) {
 }
 
 function innateGunProc(events, actor, time, damage, shotCount, extra) {
+  extra = {...extra, weaponProc:true};
   if (actor.hero === 'Vindicta') {
     addAttack(events, actor, time + .001, 'spirit', shotCount * scaled(actor, 'Flight', 'MagicDamagePerBullet', 10), { ...extra, ability: 'Flight', delivery: 'gun', parryable: false, airborne: true });
   } else if (actor.hero === 'Seven') {
@@ -380,8 +421,22 @@ function innateGunProc(events, actor, time, damage, shotCount, extra) {
   }
 }
 
+const mobilityAttacks = {
+  Apollo:['Flawless Advance','BaseDamage'], Calico:['Leaping Slash','ImpactDamage'],
+  Drifter:["Stalker's Mark",'TeleportDamage'], Yamato:['Flying Slash','Damage'],
+};
+
 function kitSequence(events, actor, start, intensity, target, rng, own, duration) {
   const common = { target, roll: rng() };
+  const movement = mobilityAttacks[actor.hero];
+  if (movement) {
+    const [name, property] = movement;
+    const damage = scaled(actor, name, property, 0) * intensity;
+    if (damage > 0) addAttack(events, actor, start + 1.4, 'spirit', damage, {
+      ...common, ability:name, delivery:'ability', mobilityDependent:true, cueLead:.65, cueReliability:.62,
+      spiritPowerScaling:spiritCoefficient(actor, name, property) * intensity,
+    });
+  }
   if (actor.hero === 'Infernus') {
     const hitRate = (3.7 * (1 + actor.stats.fireRate / 100));
     const hitsToBurn = 100 / value(actor, 'Afterburn', 'BuildUpBulletPercentPerHit', 8.1);
@@ -464,7 +519,12 @@ function kitSequence(events, actor, start, intensity, target, rng, own, duration
   }
   if (actor.hero === 'Haze') {
     addAttack(events, actor, start + .45, 'spirit', value(actor, 'Sleep Dagger', 'Damage', 65) * intensity, { ...common, ability: 'Sleep Dagger', control: Math.min(1.4, value(actor, 'Sleep Dagger', 'SleepDuration', 2.75)), controlType: 'sleep', debuffDuration: value(actor, 'Sleep Dagger', 'SleepDuration', 2.75), cleanseable: true, parryable: true, cueLead: .18, cueReliability: .4 });
-    for (let tick = 0; tick < 6; tick++) addAttack(events, actor, start + 2 + tick * .5, 'bullet', actor.dps.bullet * .55 * intensity, { ...common, ability: 'Bullet Dance', delivery: 'gun', burst: true, parryable: false, cueLead: tick ? 0 : .4, cueReliability: tick ? 0 : .9, distance: 10 });
+    const begin = start + 2;
+    for (let tick = 0; tick < 6; tick++) addAttack(events, actor, begin + tick * .5, 'bullet', actor.dps.bullet * .55 * intensity, {
+      ...common, ability:'Bullet Dance', delivery:'gun', disarmImmune:true, abilityCast:true,
+      channeling:true, sequenceId:`${actor.source}:dance`, sequenceStart:begin,
+      burst:true, parryable:false, cueLead:tick ? 0 : .4, cueReliability:tick ? 0 : .9, distance:10,
+    });
     return;
   }
   if (actor.hero === 'Pocket') {
@@ -526,35 +586,38 @@ export function generateScenarios(snapshot = {}, threats) {
   // when comparing two observations of the same picks.
   const seed = hash(JSON.stringify({ own: threats.own.hero, enemies: threats.enemies.map(e => [e.slot, e.hero]), seed: snapshot.seed ?? 0 }));
   const types = ['poke', 'engage', 'sustained', 'split-pressure'];
-  const projectsContacts = !snapshot.candidates || snapshot.candidates.some(item =>
-    ['Toxic Bullets','Inhibitor'].includes(item.counterRule ?? item.name)) ||
-    snapshot.own?.itemEntries?.some(item => ['Toxic Bullets','Inhibitor'].includes(item.counterRule ?? item.name));
+  const strongest = threats.team.largestThreats[0]?.source;
+  const secondary = threats.enemies.filter(enemy => enemy.source !== strongest);
+  const chosenFocus = threats.enemies.find(enemy => enemy.slot === String(snapshot.focusSlot))?.source;
+  const contactRules = new Set(['Toxic Bullets','Inhibitor','Silencer','Escalating Resilience','Spirit Snatch']);
+  const usesContacts = item => contactRules.has(item.counterRule ?? item.name);
+  const projectsContacts = !snapshot.candidates || snapshot.candidates.some(usesContacts) ||
+    snapshot.own?.itemEntries?.some(usesContacts);
   const scenarios = [];
   for (let i = 0; i < count; i++) {
     const scenarioSeed = (seed + i * 15485863) >>> 0;
     const rng = random(scenarioSeed);
-    const type = types[i % types.length];
+    const type = types[(i + (secondary.length ? Math.floor(i / 2) : 0)) % types.length];
     const duration = type === 'poke' ? 7 : type === 'sustained' ? 15 : 11;
     const teamStart = .5 + rng() * .7;
     const events = [];
     const own = threats.own;
-    const strongest = threats.team.largestThreats[0]?.source;
-    const chosenFocus = snapshot.focusSlot != null ? threats.enemies.find(e => e.slot === String(snapshot.focusSlot))?.source : strongest;
-    const focus = chosenFocus ?? strongest;
-    // One hero can be the key carry without all six opponents continuously
-    // firing at one player. Rotate the secondary focus across stress cases.
+    // Keep the main threat frequent while giving the other heroes their own exchanges.
+    const rotated = i % 2 && secondary.length ? secondary[Math.floor(i / 2) % secondary.length] : null;
+    const focus = chosenFocus ?? rotated?.source ?? strongest;
     const selfLimit = ({ poke: 1, engage: 3, sustained: 2, 'split-pressure': 1 })[type];
-    const secondary = threats.enemies.filter(e => e.source !== strongest);
-    const selfAttackers = new Set(strongest ? [strongest] : []);
-    for (let offset = 0; offset < Math.min(selfLimit - 1, secondary.length); offset++) {
-      selfAttackers.add(secondary[(i + offset) % secondary.length].source);
+    const others = threats.enemies.filter(enemy => enemy.source !== focus);
+    const selfAttackers = new Set([focus]);
+    if (selfLimit > 1 && strongest !== focus) selfAttackers.add(strongest);
+    for (let offset = 0; selfAttackers.size < selfLimit && offset < others.length; offset++) {
+      selfAttackers.add(others[(i + offset) % others.length].source);
     }
     const ownExposure = (own.role === 'support' ? .85 : ['frontline', 'initiate'].includes(own.role) ? 1.08 : 1) * (own.distance >= 25 ? .85 : 1);
     const fightUptime = ({ poke: .55, engage: .85, sustained: .65, 'split-pressure': .65 })[type];
     for (const actor of threats.enemies) {
       const rng = random(hash(`${scenarioSeed}:${actor.source}`));
       const laneFactor = actor.phase === 'early' && actor.sameLane === false ? .45 : 1;
-      const engaged = type !== 'split-pressure' || actor.source === strongest || rng() > .45;
+      const engaged = type !== 'split-pressure' || actor.source === strongest || actor.source === focus || rng() > .45;
       const start = teamStart + (type === 'engage' ? rng() * .5 : rng() * 1.7);
       const target = selfAttackers.has(actor.source) ? 'self' : 'ally';
       const intensity = (.82 + rng() * .36) * laneFactor * (target === 'self' ? fightUptime * ownExposure : .22) * (engaged ? 1 : .35);
@@ -576,7 +639,9 @@ export function generateScenarios(snapshot = {}, threats) {
           const remainingSpellShare = channel === 'spirit' && spiritFromGun[actor.hero] ?
             1 - .65 * clamp(actor.distribution.bullet / Math.max(.01, share), 0, 1) : 1;
           const damage = actor.dps[channel] * share * interval * intensity * jitter * remainingSpellShare;
-          const extra = { target, roll: packetRoll, burst, parryable: channel === 'melee', cleanseable: false, cueLead: channel === 'melee' ? .45 : 0, cueExpectedLead: channel === 'melee' ? .45 : 0, cueReliability: channel === 'melee' ? .78 : 0, distance: channel === 'melee' ? 3 : actor.distance, ...(channel === 'spirit' ? { ability: 'residual-spirit-pressure (synthetic aggregate)', approximateKit: true } : {}) };
+          const extra = {target, roll:packetRoll, burst, aggregateGun:channel === 'bullet', parryable:channel === 'melee', cleanseable:false, cueLead:channel === 'melee' ? .45 : 0, cueExpectedLead:channel === 'melee' ? .45 : 0, cueReliability:channel === 'melee' ? .78 : 0, distance:channel === 'melee' ? 3 : actor.distance, ...(channel === 'spirit' ? {ability:'residual-spirit-pressure (synthetic aggregate)', approximateKit:true} : {})};
+          if (channel === 'bullet' && actor.stats.armorPierceChance) extra.armorPierceChance = actor.stats.armorPierceChance;
+          if (channel === 'spirit') extra.spiritPowerScaling = 1.25 * share * interval * intensity * jitter * remainingSpellShare;
           addAttack(events, actor, time, channel, damage, extra);
           if (channel === 'bullet') innateGunProc(events, actor, time, damage, (1.8 + actor.stats.fireRate / 90) * interval * intensity * clamp(share / .5, .3, 1.5), extra);
         }
@@ -593,9 +658,8 @@ export function generateScenarios(snapshot = {}, threats) {
     // Own contribution creates real tension between a personal save, protecting
     // an ally and retaining output; candidate-item simulation can compare them.
     const ownStart = type === 'engage' ? 1.2 : .5;
-    // Keep the main carry frequent, but sample other enemies for item procs.
-    const contactTarget = snapshot.focusSlot == null && secondary.length && i % 2
-      ? secondary[Math.floor(i / 2) % secondary.length] : threats.enemies.find(enemy => enemy.source === focus);
+    ownSpiritCasts(events, own, focus, type, ownStart, random(hash(`${scenarioSeed}:own-spirit`)));
+    const contactTarget = threats.enemies.find(enemy => enemy.source === focus);
     const buildupContacts = projectsContacts ? estimateContacts(snapshot.own, own, contactTarget, type, ownStart, duration,
       random(hash(`${scenarioSeed}:contacts`))) : [];
     const outputDps = CHANNELS.reduce((s, k) => s + own.dps[k] * own.distribution[k], 0);
@@ -621,7 +685,9 @@ export function generateScenarios(snapshot = {}, threats) {
     });
     const contributors = [...new Set([...selfAttackers, focus, ...(buildupContacts.length ? [contactTarget.source] : []), ...chronological.filter(event =>
       event.kind === 'heal' && event.targetSource === focus).map(event => event.source)])].filter(Boolean);
-    scenarios.push({ id: `synthetic-${i + 1}-${(seed + i).toString(16)}`, weight: 1 / count, type, duration, contributors, ...(buildupContacts.length ? {buildupContacts} : {}), allyMaxHealth: number(snapshot.own?.allyMaxHealth, own.maxHealth), allyHealth: number(snapshot.own?.allyHealth, number(snapshot.own?.allyMaxHealth, own.maxHealth)), synthetic: true, method: 'deterministic-conditional-stress-case', seed: scenarioSeed, events: chronological, assumptions: ['Scenario frequency and packet hit counts are heuristic; weights are coverage weights, not observed probabilities.', 'Ability timing/base stats come from catalogue where available. Unavailable upgrade/boon state and output statistics are synthetic.', 'Threshold and wake timing use the unmitigated baseline; candidate simulation should reevaluate recorded conditions after mitigation.', 'Strongest threat remains in self exposure; other self attackers rotate, remaining pressure spreads to a representative ally.'] });
+    scenarios.push({ id: `synthetic-${i + 1}-${(seed + i).toString(16)}`, weight: 1 / count, type, duration, contributors,
+      focusSource: chosenFocus ? undefined : focus, ...(buildupContacts.length ? {buildupContacts} : {}),
+      allyMaxHealth: number(snapshot.own?.allyMaxHealth, own.maxHealth), allyHealth: number(snapshot.own?.allyHealth, number(snapshot.own?.allyMaxHealth, own.maxHealth)), synthetic: true, method: 'deterministic-conditional-stress-case', seed: scenarioSeed, events: chronological, assumptions: ['Scenario frequency and packet hit counts are heuristic; weights are coverage weights, not observed probabilities.', 'Ability timing/base stats come from catalogue where available. Unavailable upgrade/boon state and output statistics are synthetic.', 'Threshold and wake timing use the unmitigated baseline; candidate simulation should reevaluate recorded conditions after mitigation.', 'The strongest threat is the primary target in at least half the default scenarios. Remaining scenarios rotate the primary target; group fights can still include other attackers.'] });
   }
   return scenarios;
 }

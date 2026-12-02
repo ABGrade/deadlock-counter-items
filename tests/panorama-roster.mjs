@@ -186,6 +186,55 @@ test('stock inventories update without scoreboard layout, exclude hidden slots a
   assert.deepEqual(state.read().enemyLoadouts, [null]);
 });
 
+test('native inventory image sources and validated classes confirm an off-scoreboard purchase', () => {
+  const keys = ['upgrade_metal_skin', 'upgrade_counterspell', 'upgrade_healbane'];
+  const publicArt = ['metal_skin', 'counterspell', 'healbane'].map(name =>
+    `file://{images}/items/vitality/${name}.psd`);
+  const state = fixture({training:true, time:'15:43', live:{
+    catalog:{items:keys.map(key => ({key}))},
+    icons:Object.fromEntries(keys.map((key, index) => [key, [publicArt[index]]])),
+    classes:{[keys[0]]:'metalSkin', upgrade_fake:'duplicate', upgrade_also_fake:'duplicate'},
+  }});
+  const {card} = player(state.enemy, 'Wraith');
+  const mods = panel(card.FindChildTraverse('PlayerNameNWContainer'), 'PlayerModsContainer');
+  const row = panel(panel(mods, 'mod_universal'), 'ModIconsContainer');
+  function slot(classes = []) {
+    const item = panel(row, '', classes);
+    item.paneltype = 'CitadelModIcon';
+    return item;
+  }
+  const classOnly = slot(['hasAbility', 'metalSkin']);
+  const attrOnly = slot(['hasAbility']);
+  const image = panel(attrOnly, 'ModIconImage');
+  Object.defineProperty(image, 'src', {get:() => {throw new Error('Panorama does not expose a src property');}});
+  image.GetAttributeString = key => key === 'src' ? publicArt[1] : '';
+  const backgroundOnly = slot(['hasAbility']);
+  panel(backgroundOnly, 'mod_icon').style = {
+    backgroundImage:'url("s2r://panorama/images/items/vitality/healbane_psd_1234abcd.vtex")',
+  };
+  const clash = panel(slot(['hasAbility']), 'ModIconImage');
+  clash.src = publicArt[1];
+  clash.GetImageSource = () => publicArt[2];
+  const hidden = panel(slot(['hasAbility', 'isHidden']), 'ModIconImage');
+  Object.defineProperty(hidden, 'src', {get:() => {throw new Error('concealed native values must not be read');}});
+  panel(slot([]), 'ModIconImage').src = publicArt[2];
+
+  const visible = state.read();
+  assert.deepEqual(visible.enemyLoadouts, [{items:keys.slice().sort(), inventory:'partial', ageSeconds:0}]);
+  assert.equal(visible.diagnostic.inventory.slots, 6);
+  assert.equal(visible.diagnostic.inventory.matched, 3);
+  assert.equal(visible.diagnostic.inventory.ambiguous, 1);
+  assert.equal(visible.diagnostic.inventory.concealed, 1);
+  assert.equal(visible.diagnostic.inventory.placeholder, 1);
+  assert.equal(visible.diagnostic.inventory.errors, 0);
+
+  classOnly.classes.length = attrOnly.classes.length = backgroundOnly.classes.length = 0;
+  const unresolved = state.read();
+  assert.deepEqual(unresolved.enemyLoadouts, visible.enemyLoadouts);
+  assert.equal(unresolved.diagnostic.inventory.nonempty, 0);
+  assert.equal(unresolved.diagnostic.inventory.cached, 1);
+});
+
 test('picks the local and enemy roster from stock cards in a live match', () => {
   const state = fixture({own:heroes.find(hero => hero.name === 'Haze').nameRu});
   player(state.enemy, '#test_hero');

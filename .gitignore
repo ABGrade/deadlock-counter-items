@@ -4,6 +4,7 @@
 /mod/dist/
 node_modules/
 __pycache__/
+Counter-Items-Matches/
 .env
 *.log
 *.vpk
