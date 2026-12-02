@@ -55,10 +55,11 @@ function fixture({training = false, time = '0:10', own = 'Haze', localSide = 0, 
   if (live) {
     shop.DeadlockCounterStockIcons = live.icons;
     shop.DeadlockCounterStockClasses = live.classes;
+    shop.DeadlockCounterStockSlotTypes = live.slotTypes;
   }
   const adapter = shop.DeadlockCounterRoster.create(shop, heroes, live);
   return {hud, shop, topBar, clock, teams, friendly, enemy, read:()=>JSON.parse(JSON.stringify(adapter.read())),
-    readDeaths:adapter.readDeaths};
+    readDeaths:adapter.readDeaths, heroFromArtwork:adapter.heroFromArtwork};
 }
 
 test('local death count shares a match scope between lightweight and full reads', () => {
@@ -150,6 +151,41 @@ test('switching the controlled hero in training starts a fresh death count', () 
   assert.equal(state.read().matchEpoch, after.matchEpoch);
 });
 
+test('own HUD separates concealed or unresolved slots from a confirmed empty inventory', () => {
+  const key = 'upgrade_metal_skin';
+  const state = fixture({training:true, live:{catalog:{items:[{key}]}, classes:{[key]:'metalSkin'}}});
+  player(state.enemy, 'Wraith');
+  const detail = state.friendly.children[0].FindChildTraverse('PlayerNameNWContainer');
+  const mods = panel(detail, 'PlayerModsContainer');
+  const row = panel(panel(mods, 'mod_universal'), 'ModIconsContainer');
+  const flex = panel(mods, 'mod_universal_locked');
+  panel(flex, 'ModIconsContainer');
+  const first = panel(row, '', ['hasAbility']);
+  const second = panel(row, '', ['isHidden']);
+  first.paneltype = second.paneltype = 'CitadelModIcon';
+  const fillers = Array.from({length:10}, () => {
+    const empty = panel(row);
+    empty.paneltype = 'CitadelModIcon';
+    return empty;
+  });
+
+  assert.equal(state.read().ownHudItems, undefined);
+  first.classes.push('metalSkin');
+  assert.equal(state.read().ownHudInventory, 'partial');
+  assert.deepEqual(state.read().ownHudItems, [key]);
+  second.classes.length = 0;
+  assert.equal(state.read().ownHudInventory, 'known');
+  first.classes.length = 0;
+  const empty = state.read();
+  assert.equal(empty.ownHudInventory, 'known');
+  assert.deepEqual(empty.ownHudItems, []);
+  row.children.pop();
+  assert.equal(state.read().ownHudItems, undefined);
+  row.children.push(fillers.at(-1));
+  mods.children.splice(mods.children.indexOf(flex),1);
+  assert.equal(state.read().ownHudItems, undefined);
+});
+
 test('stock inventories update without scoreboard layout, exclude hidden slots and clear on match change', () => {
   const keys = ['upgrade_metal_skin', 'upgrade_counterspell', 'upgrade_spirit_bubble'];
   const state = fixture({training:true, time:'12:25', live:{catalog:{items:keys.map(key => ({key}))},
@@ -233,6 +269,45 @@ test('native inventory image sources and validated classes confirm an off-scoreb
   assert.deepEqual(unresolved.enemyLoadouts, visible.enemyLoadouts);
   assert.equal(unresolved.diagnostic.inventory.nonempty, 0);
   assert.equal(unresolved.diagnostic.inventory.cached, 1);
+});
+
+test('reads inner scoreboard icon classes and disambiguates shared classes by native tier and category', () => {
+  const keys = ['upgrade_cardio_calibrator','upgrade_resonant_healing','upgrade_boundless_spirit',
+    'upgrade_blitz_bullets','upgrade_quick_silver','upgrade_spirit_burn','upgrade_escalating_exposure'];
+  const [boots,radiant,boundless,blitz,quicksilver,burn,exposure] = keys;
+  const state = fixture({training:true, live:{
+    catalog:{items:keys.map(key => ({key}))},
+    classes:{[boots]:'cardioCalibrator',[radiant]:'megaSpirit',[boundless]:'megaSpirit',
+      [blitz]:'fireRatePlus',[quicksilver]:'fireRatePlus',[burn]:'escalatingExposure',[exposure]:'escalatingExposure',
+      upgrade_legacy:'cardioCalibrator'},
+    slotTypes:{[boots]:[2,'isArmor'],[radiant]:[3,'isTech'],[boundless]:[4,'isTech'],
+      [blitz]:[2,'isWeapon'],[quicksilver]:[2,'isTech'],[burn]:[4,'isTech'],[exposure]:[4,'isTech']},
+  }});
+  const {card} = player(state.enemy,'Wraith');
+  const mods = panel(card.FindChildTraverse('PlayerNameNWContainer'),'PlayerModsContainer');
+  const slots = panel(panel(mods,'mod_universal'),'ModIconsContainer');
+  function nativeSlot(classes, itemClass) {
+    const node = panel(slots,'', ['hasAbility', ...classes]);
+    node.paneltype = 'CitadelModIcon';
+    return panel(node,'modIconContainer',[itemClass]);
+  }
+  nativeSlot(['isTier2','isArmor'],'cardioCalibrator');
+  nativeSlot(['isTier3','isTech'],'megaSpirit');
+  nativeSlot(['isTier2','isTech'],'fireRatePlus');
+  nativeSlot(['isTier4','isTech'],'escalatingExposure');
+  const hidden = nativeSlot(['isHidden','isTier4','isTech'],'megaSpirit');
+  const hasClass = hidden.BHasClass;
+  hidden.BHasClass = name => {
+    if (name === 'megaSpirit') throw new Error('concealed slot read');
+    return hasClass(name);
+  };
+
+  const result = state.read();
+  assert.deepEqual(result.enemyLoadouts,[{items:[boots,quicksilver,radiant].sort(),inventory:'partial',ageSeconds:0}]);
+  assert.equal(result.diagnostic.inventory.matched,3);
+  assert.equal(result.diagnostic.inventory.ambiguous,1);
+  assert.equal(result.diagnostic.inventory.concealed,1);
+  assert.equal(result.diagnostic.inventory.errors,0);
 });
 
 test('picks the local and enemy roster from stock cards in a live match', () => {
@@ -362,6 +437,20 @@ test('a clock without evidence of local participation does not expose the roster
   Object.defineProperty(enemy.name, 'text', {get:()=>assert.fail('read enemy identity without a local player')});
   assert.equal(state.read().reason, 'own');
   assert.deepEqual(state.read().enemies, []);
+});
+
+test('resolves native uncompiled minimap paths for hero identity', () => {
+  const state = fixture({training:true});
+  const {image} = player(state.enemy,'{s:hero_name}');
+  image.src = 'file://{images}/heroes/bull_mm.psd';
+  assert.deepEqual(state.read().enemies,['Abrams']);
+});
+
+test('resolves exact catalog hero keys exposed by native death columns', () => {
+  const {heroFromArtwork} = fixture();
+  assert.equal(heroFromArtwork('hero_ghost'),'Lady Geist');
+  assert.equal(heroFromArtwork('hero_unknown'),undefined);
+  assert.equal(heroFromArtwork('damage_hero_ghost'),undefined);
 });
 
 test('resolves artwork fallback and reports only catalog keys for a partial roster', () => {

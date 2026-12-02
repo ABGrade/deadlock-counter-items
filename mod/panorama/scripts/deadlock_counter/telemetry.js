@@ -39,7 +39,7 @@
     inventories.clear();
     shown.clear();
     deathEvents.clear();
-    record('match_start', second, {client, dataset, build:'0.5.0', own, training:training ?? null});
+    record('match_start', second, {client, dataset, build:'0.5.2-test', own, training:training ?? null});
   }
 
   function end(reason) {
@@ -70,8 +70,10 @@
       record('lineup',matchSecond,{own,allies:snapshot.allies ?? [],enemies,phase,origin});
     }
     if (Number.isFinite(matchSecond)) match.second = matchSecond;
-    const personal = ownLoadout ?? (ownHudItems ? {items:ownHudItems} : null);
-    if (personal || !inventories.has('own')) inventory('own',own,personal && {...personal,inventory:'partial'},matchSecond,origin);
+    const personal = ownLoadout ?? (Array.isArray(ownHudItems) ? {
+      items:ownHudItems, inventory:snapshot.ownHudInventory ?? 'partial',
+    } : null);
+    if (personal || !inventories.has('own')) inventory('own',own,personal,matchSecond,origin);
     enemies.forEach((hero,index) => inventory(String(index + 1),hero,enemyLoadouts?.[index],matchSecond,origin));
   }
 
@@ -93,7 +95,7 @@
     const damage = recap?.damage;
     record('death',matchSecond,{death:deathCount,own:localHero,sample,total:recap?.total ?? null,
       damage:damage && Object.keys(damage).length ? damage : null,
-      partial:recap ? !!recap.partial : null,sources,finishingHit:finishingHit ?? null});
+      partial:recap ? !!recap.partial : null,sources,sourceMethod:recap?.sourceMethod,finishingHit:finishingHit ?? null});
   }
 
   function calculated(snapshot, result, failure) {

@@ -298,9 +298,16 @@
     var data = shop.DeadlockCounterData;
     var list = shop.FindChildTraverse('ShopModsFiltered');
     var owned = new Set();
+    var consumed = new Set();
+    function recordOwnership(node, key) {
+      if (node.BHasClass('owned')) owned.add(key);
+      else if (node.BHasClass('usedAsComponent')) consumed.add(key);
+    }
     if (data && data.live && valid(list)) {
       var entries = data.live.catalog.items;
-      for (var node of list.FindChildrenWithClassTraverse('owned') || []) {
+      var ownedCards = list.FindChildrenWithClassTraverse('owned') || [];
+      var componentCards = list.FindChildrenWithClassTraverse('usedAsComponent') || [];
+      for (var node of new Set([...ownedCards, ...componentCards])) {
         if (!valid(node) || node.paneltype !== 'CitadelShopMod') continue;
         var label = (node.FindChildrenWithClassTraverse('modName') || [])[0];
         var labelName = normalizeName(label && label.text);
@@ -309,13 +316,13 @@
           var cls = stockClasses[item.key];
           return cls && classUses[cls] === 1 && node.BHasClass(cls);
         });
-        if (matches.length === 1) owned.add(matches[0].key);
+        if (matches.length === 1) recordOwnership(node, matches[0].key);
       }
       borrowedCards.forEach(function (saved) {
-        if (valid(saved.card) && saved.card.BHasClass('owned')) owned.add(saved.entry.key);
+        if (valid(saved.card)) recordOwnership(saved.card, saved.entry.key);
       });
     }
-    return {items:Array.from(owned).sort(), souls:readSouls()};
+    return {items:Array.from(owned).sort(), consumed:Array.from(consumed).filter(key => !owned.has(key)).sort(), souls:readSouls()};
   }
 
   function openInCatalog(item, onReady) {

@@ -84,27 +84,31 @@
 
   function rowsByHero(report, total, heroFromArtwork) {
     const rows = find(report, 'DamageByAbility');
-    if (!visible(rows) || rows.BHasClass('HideUnitImage') || typeof heroFromArtwork !== 'function') return {sources:[]};
+    if (!visible(rows)) return {sources:[]};
+    const portraitsVisible = !rows.BHasClass('HideUnitImage') && typeof heroFromArtwork === 'function';
     const byHero = new Map();
     const finishingHits = [];
     for (const row of new Set(withClass(find(rows, 'Data'), 'AbilityDamageContainer'))) {
       if (!visible(row)) continue;
-      const source = resolveArtwork(find(row, 'RowImage'), heroFromArtwork);
+      const source = portraitsVisible && resolveArtwork(find(row, 'RowImage'), heroFromArtwork);
       const values = withClass(row, 'DamageValue').filter(visible);
       const damage = values.length === 1 ? integer(values[0]) : null;
+      const killingBlow = row.BHasClass('isKillingBlow');
+      if (killingBlow) {
+        // HideUnitImage collapses the portrait while the ability and damage remain in the row.
+        const label = withClass(row, 'AbilityName').filter(visible)[0];
+        finishingHits.push(damage > 0 && damage <= total ? finishingHit(source?.[1] ?? null, label, damage) : null);
+      }
       if (!source || !damage) continue;
       const [hero, artwork] = source;
       const entry = byHero.get(hero) ?? {artwork, total:0, killingBlow:false};
       entry.total += damage;
-      if (row.BHasClass('isKillingBlow')) {
-        entry.killingBlow = true;
-        finishingHits.push(finishingHit(artwork, withClass(row, 'AbilityName').filter(visible)[0], damage));
-      }
+      entry.killingBlow ||= killingBlow;
       byHero.set(hero, entry);
     }
     const sources = [...byHero.values()];
     if (sources.reduce((sum, source) => sum + source.total, 0) > total) return {sources:[]};
-    return {sources, ...(finishingHits.length === 1 ? {finishingHit:finishingHits[0]} : {})};
+    return {sources, ...(finishingHits.length === 1 && finishingHits[0] ? {finishingHit:finishingHits[0]} : {})};
   }
 
   function shortReport(panel) {
@@ -114,13 +118,11 @@
     const heroes = find(summary, 'heroes');
     const sources = [];
     const finishingHits = [];
-    let killingBlowSeen = false;
     for (const hero of withClass(heroes, 'hero_damage_summary')) {
       if (!visible(hero)) continue;
       const rows = withClass(find(hero, 'damages'), 'damage_snippet').filter(visible);
       const marked = rows.filter(row => row.BHasClass('isKillingBlow'));
       const killingBlow = marked.length > 0;
-      killingBlowSeen = killingBlowSeen || killingBlow;
       const [source] = artworks(find(hero, 'hero_image'));
       for (const row of marked) {
         finishingHits.push(finishingHit(source ?? null, find(row, 'ability_name'), integer(find(row, 'ability_damage'))));
@@ -129,12 +131,47 @@
       const total = rows.reduce((sum, row) => sum + (integer(find(row, 'ability_damage')) ?? 0), 0);
       if (total && Number.isSafeInteger(total)) sources.push({artwork:source, total, killingBlow});
     }
-    if (!killingBlowSeen || !sources.length) return null;
+    if (!finishingHits.length) return null;
     const total = sources.reduce((sum, source) => sum + source.total, 0);
     // The summary limits rows and may include damage from units outside the
     // recognised hero list. Its ratio uses an unverified denominator.
     return Number.isSafeInteger(total) ? {total, damage:{}, sources, partial:true,
       ...(finishingHits.length === 1 ? {finishingHit:finishingHits[0]} : {})} : null;
+  }
+
+  function applyHeroChart(report, full, localHero, heroFromArtwork) {
+    const chart = find(find(report, 'ReportContents'), 'DamageByHero');
+    if (!visible(chart) || typeof heroFromArtwork !== 'function') return;
+    const entries = [];
+    const ids = new Set();
+    let chartTotal = 0;
+    let contributors = 0;
+    for (const column of new Set(withClass(chart, 'HeroDamageColumn'))) {
+      if (!visible(column)) continue;
+      const bar = find(column, 'DamageRatioProgressBar');
+      if (!visible(bar) || bar.min !== 0 || !Number.isFinite(bar.max) || bar.max <= 0 ||
+          !Number.isFinite(bar.uppervalue) || bar.uppervalue < 0 || bar.uppervalue > bar.max || ids.has(column.id)) return;
+      ids.add(column.id);
+      const value = bar.uppervalue;
+      if (value === 0) continue;
+      chartTotal += value;
+      contributors += 1;
+      const key = /^DamageBy_(hero_[a-z0-9_]+)$/.exec(column.id)?.[1];
+      const hero = key && !column.BHasClass('Neutrals') && heroFromArtwork(key);
+      if (hero && hero !== localHero) entries.push({key, hero, value});
+    }
+    if (!entries.length || !Number.isFinite(chartTotal)) return;
+
+    const hit = full.finishingHit;
+    if (contributors === 1 && hit && !hit.artwork && hit.sourceDamage > 0) hit.artwork = entries[0].key;
+    if (!full.sources.length) {
+      const finisher = hit?.artwork && heroFromArtwork(hit.artwork);
+      // The native bars can exceed the damage label. Use their proportional shares,
+      // retaining neutral and unrecognised damage in the denominator.
+      full.sources = entries.map(({key, hero, value}) => ({artwork:key, total:full.total * (value / chartTotal),
+        killingBlow:hero === finisher}));
+      full.sourceMethod = 'hero_chart';
+    }
   }
 
   function read(report, summary, localHero, heroFromArtwork) {
@@ -145,11 +182,15 @@
       if (owner && owner !== localHero) return null;
     }
     const short = shortReport(summary);
-    if (!full) return short;
-    if (short && short.total <= full.total) {
-      full.sources = short.sources;
-      if (short.finishingHit) full.finishingHit = short.finishingHit;
-    } else Object.assign(full, rowsByHero(report, full.total, heroFromArtwork));
+    if (!full) return short?.total ? short : null;
+    const summaryFitsTotal = short && short.total <= full.total;
+    if (summaryFitsTotal && short.sources.length) full.sources = short.sources;
+    else Object.assign(full, rowsByHero(report, full.total, heroFromArtwork));
+    const hit = summaryFitsTotal && short.finishingHit;
+    if (hit && !full.finishingHit && (hit.sourceDamage == null || hit.sourceDamage <= full.total)) {
+      full.finishingHit = hit;
+    }
+    applyHeroChart(report, full, localHero, heroFromArtwork);
     return full;
   }
 

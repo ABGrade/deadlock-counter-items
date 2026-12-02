@@ -728,7 +728,7 @@ export function simulateFight(scenario, own, effects = []) {
       if (item) {
         const reduction = mitigated * item.defense.reduction;
         mitigated -= reduction; item.ready = now + cooldown(item.defense);
-        act(item, 'damage-reduced', target, event.source, {amount: reduction});
+        act(item, 'damage-reduced', target, event.source, {amount: reduction, ability: event.ability});
       }
     }
     let damage = mitigated;

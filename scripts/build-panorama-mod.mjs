@@ -76,9 +76,17 @@ async function main() {
   const stockIcons = values.live ? Object.fromEntries(Object.entries(abilities)
     .filter(([key, item]) => /^upgrade_[a-z0-9_]+$/.test(key) && (item.m_strAbilityImage || item.m_strShopIconLarge))
     .map(([key, item]) => [key, [item.m_strAbilityImage, item.m_strShopIconLarge].filter(Boolean)])) : null;
+  const slotCategory = {EItemSlotType_WeaponMod:'isWeapon', EItemSlotType_Armor:'isArmor', EItemSlotType_Tech:'isTech'};
+  const stockSlotTypes = values.live ? Object.fromEntries(Object.keys(stockClasses).flatMap(key => {
+    const item = abilities[key];
+    if (item.m_bDisabled) return [];
+    const tier = /^EModTier_([1-5])$/.exec(item.m_iItemTier)?.[1];
+    return [[key, [tier ? Number(tier) : null, slotCategory[item.m_eItemSlotType] ?? null]]];
+  })) : null;
   writeFileSync(join(ui, scripts, 'stock-items.js'),
     '$.GetContextPanel().DeadlockCounterStockClasses = ' + JSON.stringify(stockClasses) + ';\n' +
     (stockIcons ? '$.GetContextPanel().DeadlockCounterStockIcons = ' + JSON.stringify(stockIcons) + ';\n' : '') +
+    (stockSlotTypes ? '$.GetContextPanel().DeadlockCounterStockSlotTypes = ' + JSON.stringify(stockSlotTypes) + ';\n' : '') +
     '$.GetContextPanel().DeadlockCounterClientVersion = ' + Number(client) + ';\n', 'utf8');
   for (const relative of [`${scripts}/roster.js`,`${scripts}/items.js`,`${scripts}/death-report.js`,`${scripts}/telemetry.js`,`${scripts}/shop.js`,`${styles}/shop.css`]) {
     const path = join(ui, relative);

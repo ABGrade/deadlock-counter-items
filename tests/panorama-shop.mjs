@@ -84,7 +84,7 @@ function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = f
   }
   shop.DeadlockCounterDeathReport = recap && {read:() => recap.reading};
   shop.DeadlockCounterRoster = {create:() => ({read:() => { rosterReads += 1; return {...snapshot}; },
-    readDeaths:recap && (() => ({...recap.status})), heroFromArtwork:recap && (() => 'Wraith')})};
+    readDeaths:recap && (() => ({...recap.status})), heroFromArtwork:recap && (artwork => artwork ? 'Wraith' : undefined)})};
   const scheduled = new Map();
   const background = new Map();
   const messages = [];
@@ -207,19 +207,160 @@ test('pending work drops on identity changes and never renders another match or 
 
 test('warm recommendations distinguish hidden own inventory from selling the last item', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], matchEpoch:1,
-    ownHudItems:['upgrade_metal_skin']};
-  const {background, scheduled, calls, input} = fixture(snapshot, [], undefined, false, true);
+    ownHudItems:['upgrade_metal_skin'], ownHudInventory:'known'};
+  let observed;
+  const telemetry = {observe:entry => { observed = entry.ownLoadout; }, calculated() {}};
+  const {background, scheduled, calls, input} = fixture(snapshot, [], undefined, false, true, undefined, false, telemetry);
   runScheduled(background);
   while (scheduled.size) runScheduled(scheduled);
   assert.deepEqual(Array.from(input().ownLoadout.items), ['upgrade_metal_skin']);
+  assert.equal(observed.inventory, 'known');
   snapshot.ownHudItems = undefined;
+  snapshot.ownHudInventory = undefined;
   runScheduled(background);
   assert.equal(scheduled.size, 0);
+  assert.deepEqual(Array.from(observed.items), ['upgrade_metal_skin']);
+  assert.equal(observed.inventory, 'partial');
   snapshot.ownHudItems = [];
+  snapshot.ownHudInventory = 'known';
   runScheduled(background);
   while (scheduled.size) runScheduled(scheduled);
   assert.equal(calls(), 2);
   assert.deepEqual(Array.from(input().ownLoadout.items), []);
+  assert.equal(observed.inventory, 'known');
+});
+
+test('a partial HUD read preserves stock purchases until a complete read replaces them', () => {
+  const snapshot = {ready:true, training:false, own:'Warden', enemies:['Mina'], matchEpoch:1};
+  const adapter = {ownedLoadout:() => ({items:['upgrade_metal_skin','upgrade_counterspell'], souls:600})};
+  let observed;
+  const telemetry = {observe:entry => { observed = entry.ownLoadout; }, calculated() {}};
+  const {shop, background, scheduled, calls, input} = fixture(snapshot, [], adapter, false, true, undefined, false, telemetry);
+  setNativeShopOpen(shop, true);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.deepEqual(Array.from(observed.items), ['upgrade_counterspell','upgrade_metal_skin']);
+  setNativeShopOpen(shop, false);
+
+  snapshot.ownHudItems = [];
+  runScheduled(background);
+  assert.equal(scheduled.size, 0);
+  assert.deepEqual(Array.from(observed.items), ['upgrade_counterspell','upgrade_metal_skin']);
+
+  snapshot.ownHudItems = ['upgrade_metal_skin'];
+  snapshot.ownHudInventory = 'partial';
+  runScheduled(background);
+  assert.equal(scheduled.size, 0);
+  assert.deepEqual(Array.from(observed.items), ['upgrade_counterspell','upgrade_metal_skin']);
+  assert.equal(observed.inventory, 'partial');
+
+  snapshot.ownHudItems = ['upgrade_counterspell','upgrade_metal_skin'];
+  snapshot.ownHudInventory = 'known';
+  runScheduled(background);
+  assert.equal(scheduled.size, 0);
+  assert.equal(observed.inventory, 'known');
+
+  snapshot.ownHudItems = ['upgrade_metal_skin'];
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(calls(), 2);
+  assert.deepEqual(Array.from(input().ownLoadout.items), ['upgrade_metal_skin']);
+  assert.equal(observed.inventory, 'known');
+});
+
+test('unread own inventory does not become an empty loadout or carry over to another mode', () => {
+  const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], matchEpoch:1,
+    ownHudItems:['upgrade_metal_skin'], ownHudInventory:'known'};
+  const adapter = {ownedLoadout:() => ({items:[], souls:600})};
+  const {shop, background, scheduled, input} = fixture(snapshot, [], adapter, false, true);
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.deepEqual(Array.from(input().ownLoadout.items), ['upgrade_metal_skin']);
+  Object.assign(snapshot, {training:true, ownHudItems:undefined, ownHudInventory:undefined});
+  setNativeShopOpen(shop, true);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(input().ownLoadout.items, undefined);
+  assert.equal(input().ownLoadout.inventory, 'unknown');
+  assert.equal(input().ownLoadout.souls, 600);
+});
+
+test('a stock upgrade removes a proven consumed component and keeps unseen purchases', () => {
+  const snapshot = {ready:true, training:false, own:'Warden', enemies:['Mina'], matchEpoch:1, matchSecond:563};
+  let stockOwn = {items:['upgrade_health','upgrade_non_player_bonus','upgrade_pristine_emblem','upgrade_rapid_rounds'],
+    consumed:[], souls:600};
+  const adapter = {ownedLoadout:() => stockOwn};
+  const {shop, background, scheduled, calls, input} = fixture(snapshot, [], adapter, false, true);
+  setNativeShopOpen(shop, true);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.deepEqual(Array.from(input().ownLoadout.items), [
+    'upgrade_health','upgrade_non_player_bonus','upgrade_pristine_emblem','upgrade_rapid_rounds',
+  ]);
+  setNativeShopOpen(shop, false);
+
+  snapshot.matchSecond = 565;
+  stockOwn = {items:['upgrade_non_player_bonus_sacrifice','upgrade_rapid_rounds'],
+    consumed:['upgrade_non_player_bonus'], souls:600};
+  setNativeShopOpen(shop, true);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.deepEqual(Array.from(input().ownLoadout.items), [
+    'upgrade_health','upgrade_non_player_bonus_sacrifice','upgrade_pristine_emblem','upgrade_rapid_rounds',
+  ]);
+  setNativeShopOpen(shop, false);
+  runScheduled(background);
+  assert.equal(scheduled.size, 0);
+  assert.equal(calls(), 2);
+});
+
+test('a transient roster read keeps the same hero inventory and a new match clears it', () => {
+  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], matchEpoch:1,
+    ownHudItems:['upgrade_metal_skin'], ownHudInventory:'known'};
+  const {background, scheduled, input} = fixture(snapshot, [], undefined, false, true);
+  const readBackground = () => {
+    runScheduled(background);
+    while (scheduled.size) runScheduled(scheduled);
+  };
+  readBackground();
+  assert.deepEqual(Array.from(input().ownLoadout.items), ['upgrade_metal_skin']);
+  Object.assign(snapshot, {ready:false, own:null, enemies:[], reason:'hud',
+    training:false, ownHudItems:undefined, ownHudInventory:undefined});
+  readBackground();
+  Object.assign(snapshot, {ready:true, own:'Haze', training:true, enemies:['Mina'], reason:''});
+  readBackground();
+  assert.deepEqual(Array.from(input().ownLoadout.items ?? []), ['upgrade_metal_skin']);
+  snapshot.matchEpoch = 2;
+  readBackground();
+  assert.equal(input().ownLoadout.items, undefined);
+});
+
+test('reordered or added training opponents keep inventory for the current hero only', () => {
+  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], matchEpoch:1,
+    ownHudItems:['upgrade_metal_skin'], ownHudInventory:'known'};
+  const {background, scheduled, input} = fixture(snapshot, [], undefined, false, true);
+  const readBackground = () => {
+    runScheduled(background);
+    while (scheduled.size) runScheduled(scheduled);
+  };
+  readBackground();
+  Object.assign(snapshot, {enemies:['Mina','Lash'], ownHudItems:undefined, ownHudInventory:undefined});
+  readBackground();
+  assert.deepEqual(Array.from(input().ownLoadout.items ?? []), ['upgrade_metal_skin']);
+  snapshot.enemies = ['Lash','Mina'];
+  readBackground();
+  assert.deepEqual(Array.from(input().ownLoadout.items), ['upgrade_metal_skin']);
+  snapshot.own = 'Bebop';
+  readBackground();
+  assert.equal(input().ownLoadout.items, undefined);
+});
+
+test('current stock upgrade evidence supersedes a component still shown by the HUD', () => {
+  const snapshot = {ready:true, training:false, own:'Warden', enemies:['Mina'], matchEpoch:1,
+    ownHudItems:['upgrade_health','upgrade_non_player_bonus'], ownHudInventory:'known'};
+  const adapter = {ownedLoadout:() => ({items:['upgrade_non_player_bonus_sacrifice'],
+    consumed:['upgrade_non_player_bonus'], souls:600})};
+  const {shop, scheduled, input} = fixture(snapshot, [], adapter, false, true);
+  setNativeShopOpen(shop, true);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.deepEqual(Array.from(input().ownLoadout.items), ['upgrade_health','upgrade_non_player_bonus_sacrifice']);
+  assert.equal(input().ownLoadout.inventory, 'partial');
 });
 
 test('stock death is captured while shop is closed, included once, and cleared for the next match', () => {
@@ -366,6 +507,23 @@ test('a later native recap refreshes the same death in the background', () => {
   assert.ok(messages.some(message => message.includes('"sample":"updated"')));
   report.events.StyleClassesChanged();
   assert.equal(scheduled.size, 0);
+});
+
+test('a finishing ability without a portrait leaves time to capture the attacker', () => {
+  const hud = new Panel();
+  hud.FindChildTraverse = () => null;
+  const snapshot = {ready:true, training:false, own:'Mina', enemies:['Wraith'], key:'match', matchEpoch:1, minute:15};
+  const recap = {status:{hud,matchEpoch:1,deathCount:1,localDead:true,localHero:'Mina'},
+    reading:{total:1000, damage:{weapon:750,spirit:250}, sources:[],
+      finishingHit:{artwork:null, ability:'Card Trick', sourceDamage:450}}};
+  const hits = [];
+  const telemetry = {death:(_status, _sample, reading) => hits.push(reading.finishingHit)};
+  const {scheduled} = fixture(snapshot, [], undefined, false, true, recap, false, telemetry);
+  runScheduled(scheduled);
+  assert.deepEqual(hits, []);
+  recap.reading = {...recap.reading, finishingHit:{...recap.reading.finishingHit, artwork:'wraith'}};
+  runScheduled(scheduled);
+  assert.deepEqual(hits, [{artwork:'wraith', ability:'Card Trick', sourceDamage:450}]);
 });
 
 test('the model yields between frames and finishes the same calculation after the shop closes', () => {

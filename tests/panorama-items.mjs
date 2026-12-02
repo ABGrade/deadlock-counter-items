@@ -235,4 +235,25 @@ assert.deepEqual(firstSlot.Children(), []);
 assert.equal(shared.activate(dispel), 'sent');
 assert.equal(events.at(-1)[1], replacement);
 
-console.log('Panorama items: stock identity, one activation, native guardrails, tooltips, and explicit catalog fallback passed.');
+// Match 1, 563–565 s: Cultist Sacrifice consumes the owned Monster Rounds.
+const monsterRounds = {key:'upgrade_non_player_bonus', name:'Monster Rounds'};
+const cultistSacrifice = {key:'upgrade_non_player_bonus_sacrifice', name:'Cultist Sacrifice'};
+root.DeadlockCounterData.live = {catalog:{items:[monsterRounds, cultistSacrifice, dispel]}};
+const baseCard = stockCard(monsterRounds, ['isWeapon','ModTier1','owned'], monsterRounds.name);
+const upgradeCard = stockCard(cultistSacrifice, ['isWeapon','ModTier3'], cultistSacrifice.name);
+const ambiguousCard = stockCard(monsterRounds, ['isWeapon','ModTier1','usedAsComponent','purge'], monsterRounds.name);
+function inventoryReading() {
+  const {items:owned, consumed} = shared.ownedLoadout();
+  return {owned:Array.from(owned), consumed:Array.from(consumed ?? [])};
+}
+assert.deepEqual(inventoryReading(), {owned:[monsterRounds.key], consumed:[]});
+baseCard.classes.delete('owned');
+upgradeCard.classes.add('owned');
+assert.deepEqual(inventoryReading(), {owned:[cultistSacrifice.key], consumed:[]});
+baseCard.classes.add('usedAsComponent');
+assert.deepEqual(inventoryReading(), {owned:[cultistSacrifice.key], consumed:[monsterRounds.key]});
+ambiguousCard.classes.delete('purge');
+ambiguousCard.classes.add('owned');
+assert.deepEqual(inventoryReading(), {owned:[monsterRounds.key, cultistSacrifice.key], consumed:[]});
+
+console.log('Panorama items: stock identity, inventory, one activation, native guardrails, tooltips, and explicit catalog fallback passed.');

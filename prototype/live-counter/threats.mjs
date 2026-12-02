@@ -65,6 +65,20 @@ export function offensiveStats(item) {
   };
 }
 
+// Cumulative EItemSlotType_Tech bonuses from hero_base.m_MapModCostBonuses (client 6894).
+const spiritInvestmentTiers = [[800, 7], [1600, 11], [2400, 15], [3200, 19], [4800, 38], [6400, 45],
+  [8000, 52], [11200, 59], [16000, 66], [22400, 75], [28800, 100]];
+
+function spiritInvestment(items) {
+  const spend = items.reduce((sum, item) => sum + (item.category === 'spirit' ? number(item.cost) : 0), 0);
+  let bonus = 0;
+  for (const [threshold, power] of spiritInvestmentTiers) {
+    if (spend < threshold) break;
+    bonus = power;
+  }
+  return bonus;
+}
+
 function inventoryEvidence(inputItems, index) {
   const items = [], missingItems = [], seen = new Set();
   for (const value of inputItems ?? []) {
@@ -75,7 +89,7 @@ function inventoryEvidence(inputItems, index) {
     seen.add(found.id ?? found.name);
     items.push(found);
   }
-  const stats = { weaponDamage: 0, fireRate: 0, spiritPower: 0, meleeDamage: 0, bonusHealth: 0, bulletLifesteal: 0, spiritLifesteal: 0, healing: 0, cooldown: 0, clipBonus:0 };
+  const stats = { weaponDamage: 0, fireRate: 0, spiritPower: 0, spiritInvestment: spiritInvestment(items), meleeDamage: 0, bonusHealth: 0, bulletLifesteal: 0, spiritLifesteal: 0, healing: 0, cooldown: 0, clipBonus:0 };
   const damageTaken = {bullet:1, spirit:1, melee:1};
   const score = { bullet: 0, spirit: 0, melee: 0 };
   const evidence = [];
@@ -336,6 +350,8 @@ const value = (actor, name, key, fallback) => prop(ability(actor, name), key, fa
 // They are not inferred from historical item purchase rates. Unknown ability
 // upgrades/boons remain deliberately unmodelled, and scenarios stay synthetic.
 const AUDITED_SCALING = {
+  'Bebop:Sticky Bomb:Damage': 1.5,
+  'Lady Geist:Essence Bomb:Damage': 1.3,
   'Infernus:Afterburn:DPS': .66,
   'Infernus:Napalm:Damage': .6,
   'Infernus:Concussive Combustion:Damage': .974938,
@@ -356,7 +372,10 @@ function spiritCoefficient(actor, name, key) {
   return number(entry?.scale_function?.stat_scale, AUDITED_SCALING[`${actor.hero}:${name}:${key}`] ?? 0);
 }
 function scaled(actor, name, key, fallback) {
-  return value(actor, name, key, fallback) + spiritCoefficient(actor, name, key) * actor.stats.spiritPower;
+  // Apply known shop bonuses to the cast formula. The synthetic pressure
+  // estimate has its own calibration and is not an individual cast.
+  const power = actor.stats.spiritPower + actor.stats.spiritInvestment;
+  return value(actor, name, key, fallback) + spiritCoefficient(actor, name, key) * power;
 }
 
 // Representative connected casts. Periodic damage uses seconds on the same
@@ -499,11 +518,25 @@ function kitSequence(events, actor, start, intensity, target, rng, own, duration
     return;
   }
   if (actor.hero === 'Bebop') {
+    // Exposure changes the chance to connect, while a landed blast keeps its
+    // full damage so thresholds are tested against a hit, not a time average.
+    if (rng() >= intensity) return;
     const appliedAt = start + .8;
-    const delay = value(actor, 'Sticky Bomb', 'AbilityDuration', 3.5);
+    const delay = value(actor, 'Sticky Bomb', 'FuseTime', 3.5);
     addAttack(events, actor, appliedAt, 'spirit', 0, { ...common, ability: 'Sticky Bomb application', cleanseable: true, debuffDuration: delay, application: true, appliedAt, effectId: `${actor.source}:bomb`, parryable: true, cueLead: .3, cueReliability: .7 });
-    addAttack(events, actor, appliedAt + delay, 'spirit', value(actor, 'Sticky Bomb', 'Damage', 85) * (1 + actor.stats.spiritPower / 100) * intensity, { ...common, ability: 'Sticky Bomb', cleanseable: true, application: false, appliedAt, effectId: `${actor.source}:bomb`, parryable: true, cueLead: delay, cueExpectedLead: delay, cueReliability: .97, burst: true });
+    addAttack(events, actor, appliedAt + delay, 'spirit', scaled(actor, 'Sticky Bomb', 'Damage', 85), {
+      ...common, ability: 'Sticky Bomb', cleanseable: true, application: false, appliedAt, effectId: `${actor.source}:bomb`,
+      parryable: true, cueLead: delay, cueExpectedLead: delay, cueReliability: .97, burst: true,
+      spiritPowerScaling: spiritCoefficient(actor, 'Sticky Bomb', 'Damage'),
+    });
     return;
+  }
+  if (actor.hero === 'Lady Geist' && rng() < intensity) {
+    const lead = value(actor, 'Essence Bomb', 'ArmingDuration', .8);
+    addAttack(events, actor, start + .45 + lead, 'spirit', scaled(actor, 'Essence Bomb', 'Damage', 85), {
+      ...common, ability: 'Essence Bomb', parryable: true, cueLead: lead, cueExpectedLead: lead, cueReliability: .8,
+      burst: true, spiritPowerScaling: spiritCoefficient(actor, 'Essence Bomb', 'Damage'),
+    });
   }
   if (actor.hero === 'Seven') {
     const appliedAt = start + .6;
@@ -641,7 +674,11 @@ export function generateScenarios(snapshot = {}, threats) {
           const damage = actor.dps[channel] * share * interval * intensity * jitter * remainingSpellShare;
           const extra = {target, roll:packetRoll, burst, aggregateGun:channel === 'bullet', parryable:channel === 'melee', cleanseable:false, cueLead:channel === 'melee' ? .45 : 0, cueExpectedLead:channel === 'melee' ? .45 : 0, cueReliability:channel === 'melee' ? .78 : 0, distance:channel === 'melee' ? 3 : actor.distance, ...(channel === 'spirit' ? {ability:'residual-spirit-pressure (synthetic aggregate)', approximateKit:true} : {})};
           if (channel === 'bullet' && actor.stats.armorPierceChance) extra.armorPierceChance = actor.stats.armorPierceChance;
-          if (channel === 'spirit') extra.spiritPowerScaling = 1.25 * share * interval * intensity * jitter * remainingSpellShare;
+          if (channel === 'spirit') {
+            extra.spiritPowerScaling = 1.25 * share * interval * intensity * jitter * remainingSpellShare;
+            // This aggregates miscellaneous pressure and is not one impact.
+            extra.spellbreakerEligible = false;
+          }
           addAttack(events, actor, time, channel, damage, extra);
           if (channel === 'bullet') innateGunProc(events, actor, time, damage, (1.8 + actor.stats.fireRate / 90) * interval * intensity * clamp(share / .5, .3, 1.5), extra);
         }

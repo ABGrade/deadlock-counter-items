@@ -4,6 +4,7 @@ import test from 'node:test';
 import { analyzeMatch, normalizeSnapshot, scoreScenarios } from './model.mjs';
 
 const example = name => JSON.parse(readFileSync(new URL(`./examples/${name}.json`, import.meta.url), 'utf8'));
+const {heroes:catalogHeroes} = JSON.parse(readFileSync(new URL('../../data/catalog.json', import.meta.url), 'utf8'));
 const build = (mode, overrides = {}) => ({
   minute: 21,
   own: {hero: 'Drifter', health: 1000, maxHealth: 1200, souls: 6400, freeSlots: 2},
@@ -56,6 +57,32 @@ test('a real purchase snapshot changes both inferred threats and estimated prote
   assert.ok(score(a, 'Bullet Resilience') > score(b, 'Bullet Resilience'));
   assert.ok(score(a, 'Spirit Resilience') < score(b, 'Spirit Resilience'));
   assert.deepEqual(analyzeMatch(example('weapon')), a);
+});
+
+test('visible Spirit spending powers real bomb hits that can trigger Spellbreaker', () => {
+  const items = ['Boundless Spirit', 'Mystic Reverb', 'Tankbuster'];
+  const run = gear => analyzeMatch({minute:2, scenarioCount:12, own:{hero:'Warden'},
+    enemies:['Bebop', 'Lady Geist'].map(hero => ({hero, items:gear, inventory:'partial'})),
+    candidates:['Spellbreaker'],
+  }, {review:true});
+  const geared = run(items);
+  assert.ok(geared.threats.every(actor => actor.stats.spiritPower === 30 && actor.stats.spiritInvestment === 66));
+  const gearsByHero = [['Bebop', 'Sticky Bomb', 1.5], ['Lady Geist', 'Essence Bomb', 1.3]];
+  const empty = run([]);
+  for (const [hero, ability, scale] of gearsByHero) {
+    const definition = catalogHeroes.find(entry => entry.name === hero).abilities.find(entry => entry.name === ability);
+    const base = Number(definition.properties.Damage.value);
+    const hits = result => result.review.scenarios.flatMap(scenario => scenario.events.filter(event =>
+      event.kind === 'attack' && event.target === 'self' && event.hero === hero && event.ability === ability));
+    const blasts = hits(geared);
+    assert.ok(blasts.length > 0, ability);
+    assert.ok(blasts.every(event => event.damage === base + 96 * scale && event.spiritPowerScaling === scale), ability);
+    const baseHits = hits(empty);
+    assert.ok(baseHits.length > 0 && baseHits.every(event => event.damage < 175), ability);
+    assert.ok(geared.team[0].actions.some(action => action.type === 'damage-reduced' &&
+      action.ability === ability && action.hero === hero), ability);
+  }
+  assert.ok(!empty.team[0].actions.some(action => action.type === 'damage-reduced'));
 });
 
 test('visible innate armor changes enemy resistance, while active-only armor stays off', () => {

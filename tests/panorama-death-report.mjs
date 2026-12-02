@@ -16,7 +16,7 @@ function panel({id, classes = [], text, src, visible = true, children = []} = {}
 }
 
 function report({classes = ['ShowingLastLife', 'Full'], total = '1 250', weapon = '60%', spirit = '20%',
-  visible, breakdownVisible, ownerArtwork, rows = [], rowsClasses = []} = {}) {
+  visible, breakdownVisible, ownerArtwork, rows = [], rowsClasses = [], columns = []} = {}) {
   return panel({id:'CitadelHudDamageReport', classes, visible, children:[panel({id:'ReportContents', children:[
     panel({id:'ViewingHeroImage', src:ownerArtwork}),
     panel({classes:['DamageValue'], text:'9999'}),
@@ -24,6 +24,7 @@ function report({classes = ['ShowingLastLife', 'Full'], total = '1 250', weapo
       panel({classes:['weaponDmg'], text:weapon}), panel({classes:['spiritDmg'], text:spirit}),
     ]}),
     panel({classes:['DamageTotal'], children:[panel({classes:['DamageValue'], text:total})]}),
+    panel({id:'DamageByHero', classes:['DamageByHero'], children:columns}),
     panel({id:'DamageByAbility', classes:rowsClasses, children:[panel({id:'Data', children:rows})]}),
   ]})]});
 }
@@ -31,7 +32,7 @@ function report({classes = ['ShowingLastLife', 'Full'], total = '1 250', weapo
 const hazeArtwork = 's2r://panorama/images/heroes/haze_mm_psd.vtex';
 const sevenArtwork = 'file://{images}/heroes/seven_sm_psd.vtex';
 
-function summary({kills = true, active = true, damage = '800', ratio = []} = {}) {
+function summary({kills = true, active = true, damage = '800', ratio = [], portraits = [hazeArtwork, sevenArtwork]} = {}) {
   const group = (src, value, lastHit = false) => panel({classes:['hero_damage_summary'], children:[
     panel({id:'hero_image', src}), panel({id:'damages', children:[
       panel({classes:['damage_snippet', ...(lastHit ? ['isKillingBlow'] : [])], children:[
@@ -42,7 +43,7 @@ function summary({kills = true, active = true, damage = '800', ratio = []} = {})
   ]});
   return panel({id:'hud_damage_summary', classes:['hud_damage_summary', ...(active ? ['active'] : [])], children:[
     panel({classes:['BulletRatioLabel'], text:ratio[0]}), panel({classes:['TechRatioLabel'], text:ratio[1]}),
-    panel({id:'heroes', children:[group(hazeArtwork, damage, kills), group(sevenArtwork, '100'),
+    panel({id:'heroes', children:[group(portraits[0], damage, kills), group(portraits[1], '100'),
       group('s2r://panorama/images/npcs/trooper_psd.vtex', '200')]}),
   ]});
 }
@@ -113,4 +114,80 @@ test('uses visible unit portraits in native damage rows when the short recap is 
   const preferred = read(report({rows}), summary(), null, resolve);
   assert.equal(preferred.sources[0].total, 800);
   assert.equal(preferred.sources[0].killingBlow, true);
+});
+
+test('reads the marked finishing ability when the native row portrait is unavailable', () => {
+  const row = panel({classes:['AbilityDamageContainer', 'isKillingBlow'], children:[
+    panel({id:'RowImage'}),
+    panel({classes:['AbilityDamageBarContainer'], children:[
+      panel({classes:['DamageValueContainer'], children:[panel({classes:['DamageValue'], text:'507'})]}),
+      panel({classes:['DamageBarInner'], children:[panel({classes:['AbilityName'], text:'Bullet Dance'}),
+        panel({classes:['ExtraInfoContainer'], children:[panel({classes:['killing_blow']})]})]}),
+    ]}),
+  ]});
+  const noPortrait = read(report({rows:[row], rowsClasses:['HideUnitImage']}), null, 'Warden', () => undefined);
+  assert.deepEqual(noPortrait, {total:1250, damage:{weapon:750, spirit:250}, sources:[],
+    finishingHit:{artwork:null, ability:'Bullet Dance', sourceDamage:507}});
+  assert.equal(read(report({rows:[row], total:'500'})).finishingHit, undefined);
+});
+
+test('keeps the active short recap finishing ability when the full recap supplies the total', () => {
+  const noPortraits = summary({portraits:[]});
+  assert.equal(read(null, noPortraits), null);
+  assert.deepEqual(read(report(), noPortraits), {total:1250, damage:{weapon:750, spirit:250}, sources:[],
+    finishingHit:{artwork:null, ability:'Bullet Dance', sourceDamage:800}});
+  assert.equal(read(report(), summary({portraits:[], damage:'1300'})).finishingHit, undefined);
+});
+
+const chartHeroes = new Map([['hero_ghost', 'Lady Geist'], ['hero_haze', 'Haze'], ['hero_warden', 'Warden']]);
+const resolveChartHero = key => chartHeroes.get(key);
+
+function nativeColumn(key, uppervalue, {visible, max = 300, neutral = false, missing = false} = {}) {
+  const bar = Object.assign(panel({id:'DamageRatioProgressBar'}), {min:0, max, uppervalue});
+  return panel({id:`DamageBy_${key}`, classes:['HeroDamageColumn', ...(neutral ? ['Neutrals'] : [])], visible,
+    children:[panel({id:'HeroImage'}), ...(missing ? [] : [bar])]});
+}
+
+function markedRow(damage, ability = 'Урон от пуль') {
+  return panel({id:'AbilityDamage_citadel_weapon_ghost_set', classes:['AbilityDamageContainer', 'isKillingBlow'], children:[
+    panel({id:'RowImage'}), panel({classes:['DamageValue'], text:damage}), panel({classes:['AbilityName'], text:ability}),
+  ]});
+}
+
+test('reads the proved compact recap with a single stock hero column and marked row', () => {
+  const maximum = 91.20000457763672;
+  const recap = report({classes:['ShowingLastLife','Compact'], total:'86', weapon:'100%', spirit:'0%', rows:[markedRow('86')],
+    columns:[nativeColumn('hero_warden', 0, {visible:false, max:maximum}), nativeColumn('Neutrals', 0, {neutral:true, max:maximum}),
+      nativeColumn('hero_ghost', maximum, {max:maximum})]});
+  assert.deepEqual(read(recap, null, 'Warden', resolveChartHero), {total:86, damage:{weapon:86, spirit:0},
+    sources:[{artwork:'hero_ghost', total:86, killingBlow:true}],
+    finishingHit:{artwork:'hero_ghost', ability:'Урон от пуль', sourceDamage:86}, sourceMethod:'hero_chart'});
+});
+
+test('uses all visible contributions in the chart denominator and leaves a multiple-source finishing hero unknown', () => {
+  const columns = [nativeColumn('hero_ghost', 100), nativeColumn('hero_haze', 50), nativeColumn('Neutrals', 25, {neutral:true}),
+    nativeColumn('hero_unknown', 25), nativeColumn('hero_warden', 1000, {visible:false, max:1000})];
+  const recap = report({total:'400', rows:[markedRow('86')], columns});
+  assert.deepEqual(read(recap, null, 'Warden', resolveChartHero), {total:400, damage:{weapon:240, spirit:80},
+    sources:[{artwork:'hero_ghost', total:200, killingBlow:false}, {artwork:'hero_haze', total:100, killingBlow:false}],
+    finishingHit:{artwork:null, ability:'Урон от пуль', sourceDamage:86}, sourceMethod:'hero_chart'});
+});
+
+test('preserves verified per-row source amounts when the stock chart is also available', () => {
+  const recap = report({columns:[nativeColumn('hero_haze', 250)]});
+  const resolve = value => value === hazeArtwork ? 'Haze' : resolveChartHero(value);
+  const result = read(recap, summary({portraits:[hazeArtwork]}), 'Warden', resolve);
+  assert.deepEqual(result.sources,[{artwork:hazeArtwork,total:800,killingBlow:true}]);
+  assert.equal(result.sourceMethod,undefined);
+});
+
+test('declines attribution when a visible stock column is invalid or the recap total is unpopulated', () => {
+  for (const invalid of [nativeColumn('Neutrals', NaN), nativeColumn('Neutrals', 0, {missing:true}),
+    nativeColumn('Neutrals', '10'), nativeColumn('Neutrals', 301), nativeColumn('hero_ghost', 20)]) {
+    const recap = report({rows:[markedRow('86')], columns:[nativeColumn('hero_ghost', 100), invalid]});
+    assert.deepEqual(read(recap, null, 'Warden', resolveChartHero).sources, []);
+    assert.equal(read(recap, null, 'Warden', resolveChartHero).finishingHit.artwork, null);
+  }
+  assert.equal(read(report({total:'{d:total_damage}', columns:[nativeColumn('hero_ghost', 100)]}),
+    null, 'Warden', resolveChartHero), null);
 });

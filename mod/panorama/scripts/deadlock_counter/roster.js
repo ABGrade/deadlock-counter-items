@@ -36,7 +36,7 @@
 
   function artworkKey(value) {
     const match = typeof value === 'string' && value.match(
-      /(?:\/images|\{images\}|^images)\/heroes\/([a-z0-9_]+?)_(?:card(?:_critical|_gloat)?|sm|mm|vertical)(?:[_.](?:psd|png))?(?:_[a-f0-9]{8})?\.(?:vtex(?:_c)?|webp|png)$/i
+      /(?:\/images|\{images\}|^images)\/heroes\/([a-z0-9_]+?)_(?:card(?:_critical|_gloat)?|sm|mm|vertical)(?:[_.](?:psd|png))?(?:_[a-f0-9]{8})?\.(?:vtex(?:_c)?|webp|png|psd)$/i
     );
     return match ? match[1].toLowerCase() : '';
   }
@@ -96,15 +96,53 @@
     return matches;
   }
 
-  function inventoryItems(card, byArtwork, byClass, known, diagnostic) {
+  function slotClassCandidates(panel, evidence) {
+    // The scoreboard places the item CSS class on this inner panel in client 6894.
+    const icon = find(panel, 'modIconContainer');
+    let classes = evidence.byClass;
+    if (evidence.slotTypes) {
+      const tierLabel = find(panel, 'mod_tier_label');
+      const tier = [1,2,3,4,5].find(level => panel.BHasClass('isTier' + level) ||
+        hasClass(tierLabel, 'ModTierLevel' + level));
+      const category = ['isWeapon','isArmor','isTech'].find(name => panel.BHasClass(name) || hasClass(icon, name));
+      if (tier || category) {
+        const type = (tier || '') + '/' + (category || '');
+        if (!evidence.classesByType.has(type)) {
+          const eligible = Array.from(evidence.byClass).flatMap(([name, keys]) => {
+            const matches = keys.filter(key => {
+              const [expectedTier, expectedCategory] = evidence.slotTypes[key] || [];
+              return (!tier || !expectedTier || tier === expectedTier) &&
+                (!category || !expectedCategory || category === expectedCategory);
+            });
+            return matches.length ? [[name, matches]] : [];
+          });
+          evidence.classesByType.set(type, eligible);
+        }
+        classes = evidence.classesByType.get(type);
+      }
+    }
+    const candidates = new Set();
+    for (const [name, keys] of classes) {
+      if (!hasClass(icon, name) && !panel.BHasClass(name)) continue;
+      for (const key of keys) candidates.add(key);
+    }
+    return candidates;
+  }
+
+  function inventoryItems(card, evidence, diagnostic) {
     const mods = find(find(card, 'PlayerNameNWContainer'), 'PlayerModsContainer');
     const keys = new Set();
-    let populated = false;
+    let slots = 0;
+    let readable = false;
+    let complete = true;
     const count = field => { if (diagnostic) diagnostic[field] += 1; };
     for (const id of ['mod_universal','mod_universal_locked']) {
       const group = find(mods, id);
       const inventory = find(group, 'ModIconsContainer') || group;
-      if (!valid(inventory) || typeof inventory.Children !== 'function') continue;
+      if (!valid(inventory) || typeof inventory.Children !== 'function') {
+        complete = false;
+        continue;
+      }
       // The scoreboard's collapsed layout still contains the stock item slots.
       const pending = Array.from(inventory.Children());
       while (pending.length) {
@@ -114,39 +152,49 @@
           if (typeof panel.Children === 'function') pending.push(...panel.Children());
           continue;
         }
-        populated = true;
+        slots += 1;
         count('slots');
-        if (panel.visible === false || hasClass(panel, 'isHidden') || hasClass(panel, 'Locked') || hasClass(panel, 'isTier0')) {
+        const occupied = hasClass(panel, 'hasAbility');
+        if (panel.visible === false || hasClass(panel, 'isHidden')) {
+          complete = false;
           count('concealed');
           continue;
         }
-        if (!hasClass(panel, 'hasAbility')) {
+        if (hasClass(panel, 'Locked') || hasClass(panel, 'isTier0')) {
+          if (occupied) complete = false;
+          count('concealed');
+          continue;
+        }
+        readable = true;
+        if (!occupied) {
           count('placeholder');
           continue;
         }
 
-        const artwork = slotArtwork(panel);
-        if (artwork.size) count('images');
-        const matches = new Set();
+        const classMatches = slotClassCandidates(panel, evidence);
+        let matches = classMatches;
         let ambiguous = false;
-        for (const image of artwork) {
-          const key = byArtwork.get(image);
-          if (key) matches.add(key);
-          if (key === null) ambiguous = true;
-        }
-        if (!matches.size) for (const [name, key] of byClass) {
-          if (!hasClass(panel, name)) continue;
-          if (key) matches.add(key);
-          if (key === null) ambiguous = true;
+        if (classMatches.size !== 1) {
+          const artwork = slotArtwork(panel);
+          if (artwork.size) count('images');
+          const imageMatches = new Set();
+          for (const image of artwork) {
+            const key = evidence.byArtwork.get(image);
+            if (key && (!classMatches.size || classMatches.has(key))) imageMatches.add(key);
+            if (key === null) ambiguous = true;
+          }
+          if (imageMatches.size) matches = imageMatches;
         }
         // A stock class can resolve a shared picture. Conflicting IDs across
         // image accessors cannot prove this slot.
         if (matches.size > 1 || (!matches.size && ambiguous)) {
+          complete = false;
           count('ambiguous');
           continue;
         }
         const key = matches.values().next().value;
-        if (!known.has(key)) {
+        if (!evidence.known.has(key)) {
+          complete = false;
           count('unmapped');
           continue;
         }
@@ -154,7 +202,8 @@
         count('matched');
       }
     }
-    return populated ? Array.from(keys).sort() : null;
+    // Both stock groups together contain 12 item slots. A rebuilding HUD can temporarily expose fewer.
+    return slots ? {items:Array.from(keys).sort(), complete:slots === 12 && readable && complete} : null;
   }
 
   function teamCards(team) {
@@ -203,12 +252,15 @@
   function create(context, heroes, live) {
     const names = Object.create(null);
     const artworks = Object.create(null);
+    const heroKeys = new Map(heroes.map(hero => [hero.key, hero.name]));
     let lastComplete = null;
     let inventoryScope = null, lastSecond, matchEpoch = 0, activeMatch = false;
     let deathCount, localHero = null;
     const seenInventories = new Map();
     const known = new Set(live ? live.catalog.items.map(item => item.key) : []);
     const byArtwork = new Map(), byClass = new Map();
+    const slotTypes = context.DeadlockCounterStockSlotTypes;
+    const inventoryEvidence = {known, byArtwork, byClass, slotTypes, classesByType:new Map()};
     function index(map, tag, key) {
       if (!tag) return;
       map.set(tag, map.has(tag) && map.get(tag) !== key ? null : key);
@@ -217,7 +269,12 @@
       for (const [key, icons] of Object.entries(context.DeadlockCounterStockIcons || {})) {
         for (const url of icons) index(byArtwork, itemArtwork(url), key);
       }
-      for (const [key, name] of Object.entries(context.DeadlockCounterStockClasses || {})) index(byClass, name, key);
+      for (const [key, name] of Object.entries(context.DeadlockCounterStockClasses || {})) {
+        if (!name || (slotTypes && !Object.hasOwn(slotTypes, key))) continue;
+        const keys = byClass.get(name) || [];
+        keys.push(key);
+        byClass.set(name, keys);
+      }
     }
     for (const hero of heroes) {
       for (const label of [hero.name, hero.nameRu]) {
@@ -357,6 +414,7 @@
       let training = false;
       let minute;
       let ownHudItems;
+      let ownHudInventory;
       let allies;
       let localDead = false;
       const freshInventory = new Set();
@@ -382,7 +440,8 @@
           if (!freshInventory.has(hero.key + ':' + occurrence)) diagnostic.inventory.cached += 1;
           return {items:cached.items, inventory:'partial', ageSeconds};
         });
-        return {own, allies, enemies, ready, training, key, reason, diagnostic, minute, enemyLoadouts, ownHudItems, matchEpoch,
+        return {own, allies, enemies, ready, training, key, reason, diagnostic, minute, enemyLoadouts, ownHudItems,
+          ownHudInventory, matchEpoch,
           deathCount, localDead, localHero, matchSecond:lastSecond};
       }
 
@@ -494,7 +553,13 @@
         const seen = new Set();
         const occurrences = new Map();
         if (live && !respawn && localCard) {
-          try { ownHudItems = inventoryItems(localCard, byArtwork, byClass, known) ?? undefined; }
+          try {
+            const ownInventory = inventoryItems(localCard, inventoryEvidence);
+            if (ownInventory && (ownInventory.complete || ownInventory.items.length)) {
+              ownHudItems = ownInventory.items;
+              ownHudInventory = ownInventory.complete ? 'known' : 'partial';
+            }
+          }
           catch (_) { diagnostic.inventory.errors += 1; }
         }
         for (const card of teams[enemySide].cards) {
@@ -510,12 +575,12 @@
             occurrences.set(hero.key, occurrence);
             const slot = hero.key + ':' + occurrence;
             try {
-              const visible = inventoryItems(card, byArtwork, byClass, known, diagnostic.inventory);
+              const visible = inventoryItems(card, inventoryEvidence, diagnostic.inventory);
               if (visible !== null) {
                 diagnostic.inventory.rows += 1;
-                if (visible.length) {
+                if (visible.items.length) {
                   diagnostic.inventory.nonempty += 1;
-                  seenInventories.set(slot, {items:visible, time:Date.now()});
+                  seenInventories.set(slot, {items:visible.items, time:Date.now()});
                   freshInventory.add(slot);
                 }
               }
@@ -542,7 +607,7 @@
       }
     }
 
-    return {read, readDeaths, heroFromArtwork:asset => artworks[artworkKey(asset)]?.name};
+    return {read, readDeaths, heroFromArtwork:asset => heroKeys.get(asset) ?? artworks[artworkKey(asset)]?.name};
   }
 
   $.GetContextPanel().DeadlockCounterRoster = {create};

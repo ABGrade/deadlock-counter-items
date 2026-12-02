@@ -23,11 +23,13 @@ function exercise() {
   };
   const trace = shop.DeadlockCounterTelemetry;
   const snapshot = {own:'Mina', allies:['Haze'], training:false, matchEpoch:1, matchSecond:100, ready:true,
-    enemies:['Wraith'], enemyLoadouts:[null], diagnostic:{phase:'live'}};
+    enemies:['Wraith'], enemyLoadouts:[null], ownLoadout:{items:undefined,inventory:'unknown',souls:250},
+    diagnostic:{phase:'live'}};
   assert.equal(scheduled.length,0);
   trace.observe(snapshot,'shop');
   snapshot.matchSecond = 131;
   snapshot.enemyLoadouts = [{items:['upgrade_test'],inventory:'partial',ageSeconds:0}];
+  snapshot.ownLoadout = {items:[],inventory:'known',souls:300};
   trace.observe(snapshot,'shop');
   const result = {telemetry:{team:[['upgrade_test',45,44.678,1600,'available'],['upgrade_zero',0,0,3200,'available']],
     bySlot:[[['upgrade_test',49,49,1600,'available']]]}};
@@ -57,6 +59,8 @@ test('records observed inventories, all scores and chosen cards without repeatin
   const inventories = records.filter(row => row.event === 'inventory' && row.slot === '1');
   assert.deepEqual(inventories.map(row => row.items),[null,['upgrade_test']]);
   assert.equal(inventories[1].second,131);
+  const personal = records.filter(row => row.event === 'inventory' && row.slot === 'own' && row.match === 1);
+  assert.deepEqual(personal.map(row => [row.items,row.visibility]),[[null,'unknown'],[[],'known']]);
   assert.equal(records.find(row => row.event === 'scores' && row.scope === 'team').rows[1][1],0);
   assert.deepEqual(records.filter(row => row.event === 'display').map(row => row.cards),[[['upgrade_test',45]]]);
   assert.deepEqual(records.filter(row => row.event === 'death').map(row => row.finishingHit),
@@ -80,7 +84,7 @@ test('a same-match replay preserves calculation IDs and records the model input 
   assert.equal(trace.calculated(snapshot,{}),2);
   while (pending.length) pending.shift()();
   const records = lines.map(line => JSON.parse(line.slice(marker.length)));
-  assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.build),['0.5.0']);
+  assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.build),['0.5.2-test']);
   assert.equal(records.some(row => row.event === 'match_end'),false);
   const calculation = records.find(row => row.event === 'calculation');
   assert.equal(calculation.minute,1.75);

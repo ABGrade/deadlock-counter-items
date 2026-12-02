@@ -19,7 +19,7 @@
   var deathWasActive = false;
   var watchedDeathCount;
   var state = {budget:6400, view:'team', snapshot:null, traceCalculation:null,
-    contextKey:null, resultKey:null, result:null, fallback:false};
+    contextKey:null, resultKey:null, result:null, fallback:false, ownInventory:null};
   var calculation = null;
   var openingRefresh = null;
   var backgroundRefresh = null;
@@ -487,6 +487,11 @@
     }).sort());
   }
 
+  function finishingHero(reading) {
+    var artwork = reading.finishingHit?.artwork;
+    return artwork && roster.heroFromArtwork(artwork);
+  }
+
   function richerRecap(reading, previous) {
     if (!previous) return true;
     if (!!reading.partial !== !!previous.partial) return !reading.partial;
@@ -496,7 +501,8 @@
       }, 0);
     };
     var difference = coverage(reading) - coverage(previous);
-    return difference > 0 || difference === 0 && !!reading.finishingHit && !previous.finishingHit;
+    return difference > 0 || difference === 0 && !!reading.finishingHit &&
+      (!previous.finishingHit || !!finishingHero(reading) && !finishingHero(previous));
   }
 
   function observeDeath(allowRetry) {
@@ -536,7 +542,7 @@
             // new death count and a visible killing-blow row are both present.
             best = {...reading, partial:true};
           }
-          if (best && ((!best.partial && (!telemetry || best.finishingHit)) || remaining === 0)) {
+          if (best && ((!best.partial && (!telemetry || finishingHero(best))) || remaining === 0)) {
             if (!saved && deathHistory.size === 12) deathHistory.delete(deathHistory.keys().next().value);
             deathHistory.set(current.deathCount, {
               id:current.deathCount, hero:current.localHero, matchSecond:saved?.matchSecond ?? current.matchSecond,
@@ -609,6 +615,33 @@
     });
   }
 
+  function readOwnLoadout(snapshot) {
+    var {matchEpoch, training, own} = snapshot;
+    var phase = snapshot.diagnostic?.phase;
+    var cached = state.ownInventory;
+    if (cached && (cached.matchEpoch !== matchEpoch || (own && (cached.own !== own || cached.training !== training)) ||
+        phase === 'draft' || phase === 'postgame')) state.ownInventory = cached = null;
+    if (!snapshot.ready || !own) return null;
+
+    var stock = nativeShopOpen() && !shop.BHasClass('gEditingBuilds') && phase !== 'respawn'
+      ? items?.ownedLoadout?.() : null;
+    var hudItems = snapshot.ownHudItems || [];
+    var stockItems = stock?.items || [];
+    var consumed = stock?.consumed || [];
+    var completeHud = snapshot.ownHudInventory === 'known' && Array.isArray(snapshot.ownHudItems);
+    var known = completeHud && !stockItems.some(item => !hudItems.includes(item)) &&
+      !consumed.some(item => hudItems.includes(item));
+    // A precise HUD read supersedes old evidence. Include current shop
+    // purchases and exclude consumed items if the two native views disagree.
+    var previousItems = completeHud ? [] : cached?.items || [];
+    var visible = [...previousItems, ...hudItems, ...stockItems].filter(item => !consumed.includes(item));
+    var personal = Array.from(new Set(visible)).sort();
+    state.ownInventory = {matchEpoch, training, own, items:personal};
+    snapshot.ownLoadout = {items:known || personal.length ? personal : undefined, souls:stock?.souls,
+      inventory:known ? 'known' : personal.length ? 'partial' : 'unknown'};
+    return personal;
+  }
+
   function readRecommendations(origin) {
     if (!roster || !engine || data.schema !== 1) {
       logDiagnostic('startup', {data:!!data, schema:data && data.schema, engine:!!engine, roster:!!roster});
@@ -628,6 +661,7 @@
       if (shopOpen) render();
       return snapshot;
     }
+    var personal = readOwnLoadout(snapshot);
     var context = snapshot.ready && snapshot.own && snapshot.enemies.length
       ? JSON.stringify([snapshot.matchEpoch, snapshot.training, snapshot.own, snapshot.enemies]) : null;
     var sameContext = state.contextKey === context;
@@ -639,12 +673,6 @@
       return snapshot;
     }
     attachDeaths(snapshot);
-    var stockOwn = nativeShopOpen() && !shop.BHasClass('gEditingBuilds') && snapshot.diagnostic?.phase !== 'respawn'
-      ? items?.ownedLoadout?.() : null;
-    var visibleOwn = [...(snapshot.ownHudItems || []), ...(stockOwn?.items || [])];
-    var personal = Array.isArray(snapshot.ownHudItems) || visibleOwn.length ? Array.from(new Set(visibleOwn)).sort() :
-      sameContext && previous?.ownLoadout?.items || [];
-    snapshot.ownLoadout = {items:personal, souls:stockOwn?.souls};
     snapshot.recordTelemetry = !!telemetry;
     telemetry?.observe(snapshot,origin);
     var loadouts = snapshot.enemies.map(function (_, index) {
