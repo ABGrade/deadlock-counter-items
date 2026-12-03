@@ -19,9 +19,12 @@ test('the local lab imports a match, preserves shop cards and compares the same 
     {event:'scores', calculation:1, scope:'team', offset:0, rows:[['upgrade_colossus',17,17,6400,'saving']]},
     {event:'display', calculation:1, view:'team', budget:6400, slot:'best', cards:[['upgrade_colossus',81]]},
   ].map((event, index) => JSON.stringify({schema:1,session:'fixture',match:1,seq:index+1,second:0,...event})).join('\n');
-  const uploaded = await fetch(base + '/lab-import', {
-    method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:rows,
+  const upload = body => fetch(base + '/lab-import', {
+    method:'POST', headers:{'Content-Type':'application/octet-stream'}, body,
   });
+  const incomplete = await upload(rows.split('\n')[0]);
+  assert.equal(incomplete.status, 422);
+  const uploaded = await upload(rows);
   assert.equal(uploaded.status, 201);
   const {added} = await uploaded.json();
   const replay = await fetch(base + '/lab-replay?key=' + encodeURIComponent(added[0])).then(response => response.json());

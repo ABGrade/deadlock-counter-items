@@ -154,7 +154,7 @@ const replaySummaries = () => [...replays.values()].map(({key, own, training, bu
   ({key, own, training, build, client, lastSecond, frames:frames.length, source}));
 
 function importReplays(text, source) {
-  const parsed = parseReplays(text);
+  const parsed = parseReplays(text).filter(replay => replay.frames.length);
   for (const replay of parsed) replays.set(replay.key, {...replay, source});
   return parsed.map(replay => replay.key);
 }
