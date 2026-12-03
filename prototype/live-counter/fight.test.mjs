@@ -269,6 +269,40 @@ test('Spirit Resilience adds the low-health stat to its own base resistance', ()
   assert.ok(Math.abs(result.damageTaken - 55) < 1e-8);
 });
 
+test('Colossus applies its base health bonus throughout the fight and protects only during its active window', () => {
+  const melee = {channel:'melee', delivery:'melee', damage:100};
+  const events = [shot(.9, melee), attack(2, {cueLead:1, cueReliability:1}), shot(2, melee),
+    attack(7.99, {channel:'bullet'}), attack(8), shot(8, melee)];
+  const result = simulateFight({events, duration:9}, {...own, baseHealth:900, reaction:{median:0}}, [effect('Colossus')]);
+  assert.equal(result.startingMaxHealth, 1575);
+  assert.equal(result.maxHealth, 1575);
+  assert.equal(result.damageTaken, 230);
+  assert.equal(result.damageDealt, 330);
+  assert.deepEqual(result.actions.filter(action => action.type === 'activate').map(action => [action.time, action.until]), [[1, 8]]);
+});
+
+test('Ethereal Shift blocks output and counts its action lock without double-counting overlapping control', () => {
+  const events = [attack(.5, {damage:0, controlType:'root', control:2, cueReliability:0}),
+    shot(.9, {damage:100}), attack(2, {burst:true, cueLead:1, cueReliability:1}),
+    shot(1.25, {damage:100}), shot(4.99, {channel:'spirit', delivery:'spirit', damage:100}),
+    attack(5), shot(5, {damage:100})];
+  const run = duration => simulateFight({events, duration}, {...own, reaction:{median:0}}, [effect('Ethereal Shift')]);
+  const result = run(6);
+  assert.equal(result.damageDealt, 200);
+  assert.equal(result.damageTaken, 70);
+  assert.equal(result.controlSeconds, 2);
+  assert.equal(result.actionBlockedSeconds, 4.5);
+  assert.equal(run(3).actionBlockedSeconds, 2.5);
+});
+
+test('a retreat ability becomes usable again as soon as Ethereal Shift ends', () => {
+  const events = [attack(2, {burst:true, cueLead:1, cueReliability:1})];
+  const escapeRoutes = [{name:'Dash', kind:'ability', travelTime:.5, success:1}];
+  const result = simulateFight({events,duration:7,retreatAt:2}, {...own, escapeRoutes, reaction:{median:0}}, [effect('Ethereal Shift')]);
+  assert.equal(result.escaped, true);
+  assert.deepEqual(result.actions.filter(action => action.type === 'retreat-started').map(action => action.time), [5]);
+});
+
 test('Cheat Death rewards a real escape and cannot erase a longer stun or bypass cooldown', () => {
   const events = [attack(1, {damage: 1400}), attack(6, {damage: 600})];
   const mobile = {...own, escape: {ready: true, castTime: .3, success: 1}};

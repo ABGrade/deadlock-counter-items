@@ -3,7 +3,7 @@
 export const MODEL_COVERAGE = {
   version: 2,
   units: 'seconds, meters, health points; resistance and healing reduction are ratios',
-  baseline: 'own health/resistances must exclude every item supplied in effects',
+  baseline: 'own health/resistances must exclude every item supplied in effects; own.baseHealth can specify the base health pool for percentage bonuses',
   resistance: 'independent resistances combine multiplicatively; the conditional bonus adds to the same item resistance',
   uncertainty: [
     'Not a full game simulation or a win-probability model.',
@@ -232,7 +232,7 @@ export function itemEffects(item) {
     case 'Ethereal Shift':
       effect.defense = {...active('invulnerability'), afterDuration: n('BuffDuration'),
         afterResistance: ratio('TechResist'), afterSpirit: n('BonusSpirit', 0)};
-      effect.limitations.push('No output while shifted; duration uses full catalog duration, movement bonuses omitted.');
+      effect.limitations.push('Uses the full Shift duration. Slow movement while shifted and early cancellation are omitted.');
       break;
     case 'Cheat Death':
       resist('bullet', 'BulletResist');
@@ -340,7 +340,7 @@ export function itemEffects(item) {
       effect.defense = {...active('resistance-boost', n(colossus ? 'AbilityDuration' : 'CasterBuffDuration')),
         bullet:ratio(colossus ? 'BuffBulletResist' : 'BulletResist'),
         spirit:colossus ? ratio('BuffTechResist') : 0, meleeBonus:colossus ? ratio('BonusMeleeDamagePercent') : 0};
-      effect.limitations.push('Tracks the active defensive window. Teleport, slowing aura and positioning are omitted.');
+      effect.limitations.push(colossus ? 'The active slowing and dash reduction aura is omitted.' : 'Teleport and positioning are omitted.');
       break;
     }
     case 'Vortex Web':

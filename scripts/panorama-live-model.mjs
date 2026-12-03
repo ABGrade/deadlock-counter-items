@@ -9,13 +9,13 @@ export async function liveModelSource(root) {
     ['mechanicsModule', `${model}/mechanics.mjs`, [], ['baseItemEffect', 'itemEffects', 'MODEL_COVERAGE', 'compareKeys']],
     ['fightModule', `${model}/fight.mjs`, ['mechanicsModule'], ['simulateFight']],
     ['matchupModule', `${model}/matchup.mjs`, ['profileModule','mechanicsModule'], ['cheatDeathMatchup', 'escapeRating']],
-    ['threatModule', `${model}/threats.mjs`, ['profileModule', 'roleModule', 'matchupModule', 'mechanicsModule'], ['buildThreats', 'generateScenarios', 'offensiveStats']],
+    ['threatModule', `${model}/threats.mjs`, ['profileModule', 'roleModule', 'matchupModule', 'mechanicsModule'], ['buildThreats', 'generateScenariosIncrementally', 'offensiveStats']],
     ['modelModule', `${model}/model-core.mjs`, ['profileModule', 'roleModule', 'mechanicsModule', 'fightModule', 'threatModule', 'matchupModule'], ['createCounterModel']],
   ];
   const code = await Promise.all(modules.map(async ([name, file, dependencies, exports]) => {
     const source = (await readFile(join(root, file), 'utf8')).replaceAll('\r\n', '\n');
     const lines = source.replace(/^import \{[^\n]+\} from '[^'\n]+';\n/gm, '')
-      .replace(/^export (?=const |function )/gm, '');
+      .replace(/^export (?=const |function\*? )/gm, '');
     if (/^(?:import|export)\b/m.test(lines)) throw new Error(`Cannot bundle ${file} into Panorama`);
     const imports = dependencies.map(dependency => {
       const matches = source.matchAll(/^import \{([^\n]+)\} from '([^'\n]+)';/gm);

@@ -84,7 +84,7 @@ test('a same-match replay preserves calculation IDs and records the model input 
   assert.equal(trace.calculated(snapshot,{}),2);
   while (pending.length) pending.shift()();
   const records = lines.map(line => JSON.parse(line.slice(marker.length)));
-  assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.build),['0.5.2-test']);
+  assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.build),['0.5.3-test']);
   assert.equal(records.some(row => row.event === 'match_end'),false);
   const calculation = records.find(row => row.event === 'calculation');
   assert.equal(calculation.minute,1.75);

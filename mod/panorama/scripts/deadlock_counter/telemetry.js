@@ -14,16 +14,16 @@
   let writing = false;
 
   function flush() {
-    for (const line of pending.splice(0,6)) $.Msg(line);
+    for (const fields of pending.splice(0,6)) $.Msg('[CounterItemsTelemetry] ' + JSON.stringify(fields));
     writing = pending.length > 0;
     if (writing) $.Schedule(.05,flush);
   }
 
   function record(event, second, fields = {}) {
-    pending.push('[CounterItemsTelemetry] ' + JSON.stringify({
+    pending.push({
       schema:1, session, match:match.epoch, seq:++seq, event,
       second:Number.isFinite(second) ? second : null, utc:new Date().toISOString(), ...fields,
-    }));
+    });
     if (!writing) {
       writing = true;
       $.Schedule(.05,flush);
@@ -39,7 +39,7 @@
     inventories.clear();
     shown.clear();
     deathEvents.clear();
-    record('match_start', second, {client, dataset, build:'0.5.2-test', own, training:training ?? null});
+    record('match_start', second, {client, dataset, build:'0.5.3-test', own, training:training ?? null});
   }
 
   function end(reason) {

@@ -57,11 +57,13 @@ function indexCatalogue(catalog) {
 }
 
 export function offensiveStats(item) {
+  const meleeModifiers = ['BonusMeleeDamagePercent', 'MeleeDamagePercent']
+    .filter(key => item?.properties?.[key]?.tooltip_section !== 'active');
   return {
     weaponDamage: Math.max(0, sumProps(item, ['BaseAttackDamagePercent', 'WeaponPower', 'BonusWeaponDamagePercent'])),
     fireRate: Math.max(0, sumProps(item, ['BonusFireRate', 'FireRateBonus'])),
     spiritPower: Math.max(0, sumProps(item, ['TechPower', 'SpiritPower', 'SpiritPowerInnate'])),
-    meleeDamage: Math.max(0, sumProps(item, ['BonusMeleeDamagePercent', 'MeleeDamagePercent'])),
+    meleeDamage: Math.max(0, sumProps(item, meleeModifiers)),
   };
 }
 
@@ -612,8 +614,12 @@ function resolveConditionalTimeline(events, own) {
 }
 
 export function generateScenarios(snapshot = {}, threats) {
+  return Array.from(generateScenariosIncrementally(snapshot, threats));
+}
+
+export function* generateScenariosIncrementally(snapshot = {}, threats) {
   if (!threats?.own || !Array.isArray(threats.enemies)) throw new TypeError('generateScenarios requires the result of buildThreats(snapshot, catalog)');
-  if (!threats.enemies.length) return [];
+  if (!threats.enemies.length) return;
   const count = clamp(Math.floor(number(snapshot.scenarioCount, 24)), 1, 128);
   // Purchases, assumed styles, weights and health must not reshuffle the dice
   // when comparing two observations of the same picks.
@@ -626,7 +632,6 @@ export function generateScenarios(snapshot = {}, threats) {
   const usesContacts = item => contactRules.has(item.counterRule ?? item.name);
   const projectsContacts = !snapshot.candidates || snapshot.candidates.some(usesContacts) ||
     snapshot.own?.itemEntries?.some(usesContacts);
-  const scenarios = [];
   for (let i = 0; i < count; i++) {
     const scenarioSeed = (seed + i * 15485863) >>> 0;
     const rng = random(scenarioSeed);
@@ -722,11 +727,10 @@ export function generateScenarios(snapshot = {}, threats) {
     });
     const contributors = [...new Set([...selfAttackers, focus, ...(buildupContacts.length ? [contactTarget.source] : []), ...chronological.filter(event =>
       event.kind === 'heal' && event.targetSource === focus).map(event => event.source)])].filter(Boolean);
-    scenarios.push({ id: `synthetic-${i + 1}-${(seed + i).toString(16)}`, weight: 1 / count, type, duration, contributors,
+    yield { id: `synthetic-${i + 1}-${(seed + i).toString(16)}`, weight: 1 / count, type, duration, contributors,
       focusSource: chosenFocus ? undefined : focus, ...(buildupContacts.length ? {buildupContacts} : {}),
-      allyMaxHealth: number(snapshot.own?.allyMaxHealth, own.maxHealth), allyHealth: number(snapshot.own?.allyHealth, number(snapshot.own?.allyMaxHealth, own.maxHealth)), synthetic: true, method: 'deterministic-conditional-stress-case', seed: scenarioSeed, events: chronological, assumptions: ['Scenario frequency and packet hit counts are heuristic; weights are coverage weights, not observed probabilities.', 'Ability timing/base stats come from catalogue where available. Unavailable upgrade/boon state and output statistics are synthetic.', 'Threshold and wake timing use the unmitigated baseline; candidate simulation should reevaluate recorded conditions after mitigation.', 'The strongest threat is the primary target in at least half the default scenarios. Remaining scenarios rotate the primary target; group fights can still include other attackers.'] });
+      allyMaxHealth: number(snapshot.own?.allyMaxHealth, own.maxHealth), allyHealth: number(snapshot.own?.allyHealth, number(snapshot.own?.allyMaxHealth, own.maxHealth)), synthetic: true, method: 'deterministic-conditional-stress-case', seed: scenarioSeed, events: chronological, assumptions: ['Scenario frequency and packet hit counts are heuristic; weights are coverage weights, not observed probabilities.', 'Ability timing/base stats come from catalogue where available. Unavailable upgrade/boon state and output statistics are synthetic.', 'Threshold and wake timing use the unmitigated baseline; candidate simulation should reevaluate recorded conditions after mitigation.', 'The strongest threat is the primary target in at least half the default scenarios. Remaining scenarios rotate the primary target; group fights can still include other attackers.'] };
   }
-  return scenarios;
 }
 
 function estimateContacts(input, own, target, type, start, horizon, rng) {

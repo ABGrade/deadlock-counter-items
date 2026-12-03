@@ -488,6 +488,7 @@
         const joinedTeam = observedClasses.has('joined_team');
         const camera = observedClasses.has('spec_mode');
         const countdown = diagnostic.clock === 'countdown' || observedClasses.has('GameStatePreGameWait');
+        if (live && countdown) minute = 0;
         const pregame = countdown || observedClasses.has('GameStatePreGame');
         const watchingAsPlayer = observedClasses.has('viewing_as_player');
         const dead = observedClasses.has('dead') || hasClass(localCard, 'Dead');

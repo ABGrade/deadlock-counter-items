@@ -396,7 +396,7 @@ test('the respawn snapshot stays bound to its own HUD and is discarded when spec
 
 test('map countdown uses the revealed roster before zero and preserves the key after zero', () => {
   for (const time of ['−0:04', '{s:game_clock}']) {
-    const state = fixture({time});
+    const state = fixture({time, live:{catalog:{items:[]}}});
     state.hud.classes.push('joined_team');
     if (time === '{s:game_clock}') state.hud.classes.push('GameStatePreGameWait');
     for (const name of picks) player(state.enemy, name);
@@ -404,6 +404,7 @@ test('map countdown uses the revealed roster before zero and preserves the key a
     assert.equal(countdown.ready, true);
     assert.deepEqual(countdown.enemies, picks);
     assert.equal(countdown.diagnostic.evidence, 'countdown-hud');
+    assert.equal(countdown.minute, 0);
     state.hud.classes.splice(0, state.hud.classes.length, 'joined_team', 'alive');
     state.clock.text = '0:01';
     assert.equal(state.read().key, countdown.key);

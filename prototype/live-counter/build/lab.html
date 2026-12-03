@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Counter Items · Стенд рекомендаций</title>
+  <link rel="stylesheet" href="/lab.css">
+  <script type="module" src="/lab.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true">✦</span><strong>Counter Items</strong><span>Стенд</span></div>
+    <a class="quiet-link" href="/scenario">Разбор отдельного боя <span aria-hidden="true">↗</span></a>
+  </header>
+  <div class="shell">
+    <aside class="library" aria-label="Источники">
+      <div class="library-head">
+        <h2>Записи матчей</h2>
+        <button id="import-button" class="button secondary" type="button">Импорт журнала</button>
+        <input id="import-file" type="file" accept=".log,.jsonl,.txt,.json" multiple hidden>
+      </div>
+      <div id="replay-list" class="source-list"></div>
+      <details id="training-list" class="training">
+        <summary>Тренировочные записи</summary>
+        <div id="training-replays" class="source-list"></div>
+      </details>
+      <div class="library-head scenarios-head">
+        <h2>Сценарии</h2>
+        <div class="library-actions">
+          <button id="new-scenario" class="button primary" type="button">Новый сценарий</button>
+          <button id="import-scenario" class="button secondary" type="button">Импорт JSON</button>
+          <input id="scenario-file" type="file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div id="preset-list" class="source-list"></div>
+      <label id="extra-presets-row" class="field extra-presets" hidden>
+        Другие сценарии
+        <select id="extra-presets"></select>
+      </label>
+    </aside>
+    <main>
+      <div id="status" role="status" aria-live="polite" class="status"></div>
+      <div id="workspace" hidden>
+        <header class="workspace-head">
+          <div>
+            <p id="context" class="context"></p>
+            <h1 id="workspace-title"></h1>
+          </div>
+          <div class="controls">
+            <button type="button" class="button secondary export-scenario" id="export-scenario">Скачать сценарий</button>
+            <label class="field">Оценка<select id="rating">
+              <option value="recorded">Запись матча</option>
+              <option value="current">Игровая модель</option>
+              <option value="role">Эксперимент по роли</option>
+            </select></label>
+            <label class="field">Лимит цены<select id="budget">
+              <option value="1600">1 600 душ</option>
+              <option value="3200">3 200 душ</option>
+              <option value="6400" selected>6 400 душ</option>
+            </select></label>
+            <label class="field">Против<select id="opponent"></select></label>
+            <label class="field">Роль эксперимента<select id="fit-role"></select></label>
+          </div>
+        </header>
+
+        <section class="panel timeline" aria-labelledby="timeline-title">
+          <div class="panel-head">
+            <div class="timeline-heading"><h2 id="timeline-title">Рейтинг по времени</h2><p id="preset-note" class="muted" hidden></p></div>
+            <div class="chart-controls">
+              <label id="overlay-control" class="overlay" hidden><input id="overlay" type="checkbox" checked> Запись пунктиром</label>
+              <button type="button" class="button secondary" id="series">Пересчитать всю шкалу</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart" role="img" aria-label="График оценок отслеживаемых предметов от 0 до 100"></canvas>
+            <p id="chart-hint" class="chart-hint" hidden></p>
+          </div>
+          <div id="legend" class="legend" aria-label="Отслеживаемые предметы"></div>
+          <div class="scrubber">
+            <button class="step" id="previous" type="button" aria-label="Предыдущий расчёт">←</button>
+            <input id="position" type="range" min="0" max="0" value="0" aria-label="Время матча">
+            <button class="step" id="next" type="button" aria-label="Следующий расчёт">→</button>
+            <output id="time" for="position"></output>
+          </div>
+        </section>
+
+        <div class="details-grid">
+          <section class="panel recommendations" aria-labelledby="rank-title">
+            <div class="panel-head">
+              <h2 id="rank-title">Рекомендации</h2>
+              <button type="button" class="button secondary" id="more-items" hidden>Все предметы</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">Предмет</th><th scope="col">Цена</th><th scope="col">Запись</th><th scope="col">Модель</th><th scope="col">По роли</th></tr></thead>
+                <tbody id="rankings"></tbody>
+              </table>
+            </div>
+            <p id="ranking-note" class="muted footnote"></p>
+          </section>
+          <section class="panel snapshot" aria-labelledby="snapshot-title">
+            <div class="panel-head">
+              <h2 id="snapshot-title">Снимок матча</h2>
+              <button type="button" class="button secondary" id="copy-frame">В редактор</button>
+            </div>
+            <dl class="facts" id="facts"></dl>
+            <div id="damage" class="damage"></div>
+            <div id="enemies" class="enemies"></div>
+            <div id="shown"></div>
+          </section>
+        </div>
+
+        <section class="panel inspector" hidden id="item-detail" aria-labelledby="item-title">
+          <div class="panel-head">
+            <h2 id="item-title"></h2>
+            <button type="button" class="button secondary" id="trace">Открыть эпизоды боя</button>
+          </div>
+          <div id="item-evidence"></div>
+          <details id="fit-method" class="method" hidden><summary>Как считается оценка по роли</summary><ul id="fit-assumptions"></ul></details>
+        </section>
+
+        <section class="panel editor" id="editor" hidden aria-labelledby="edit-title">
+          <div class="panel-head">
+            <h2 id="edit-title">Конструктор ситуации</h2>
+            <button class="button secondary" type="button" id="close-editor">Закрыть</button>
+          </div>
+          <p id="editor-status" role="status" aria-live="polite" class="status"></p>
+          <form id="edit-form" novalidate>
+            <label class="field editor-name">Название сценария<input id="edit-title-input" maxlength="100"></label>
+            <div class="editor-tabs" id="editor-tabs" role="tablist" aria-label="Разделы конструктора">
+              <button type="button" id="tab-setup" role="tab" aria-selected="true" aria-controls="builder-setup" data-editor="setup">Участники и закуп</button>
+              <button type="button" id="tab-context" role="tab" aria-selected="false" aria-controls="builder-context" data-editor="context" tabindex="-1">Условия матча</button>
+              <button type="button" id="tab-events" role="tab" aria-selected="false" aria-controls="builder-events" data-editor="events" tabindex="-1">События боя</button>
+              <button type="button" id="tab-json" role="tab" aria-selected="false" aria-controls="builder-json" data-editor="json" tabindex="-1">JSON</button>
+            </div>
+            <div id="builder-setup" class="builder-pane" role="tabpanel" aria-labelledby="tab-setup">
+              <div class="edit-basics">
+                <label class="field">Герой<select id="edit-hero" required></select></label>
+                <label class="field">Роль<select id="edit-role"></select></label>
+                <label class="field">Минута<input id="edit-minute" type="number" min="0" max="90" step="any" required></label>
+                <label class="field">Свободные души<input id="edit-souls" type="number" min="0" step="1" placeholder="Неизвестно"></label>
+              </div>
+              <div class="own-field">
+                <label class="field">Свой закуп<input id="edit-own-item" list="catalog-items" placeholder="Найди предмет"></label>
+                <button class="button secondary" type="button" id="own-add">Добавить</button>
+              </div>
+              <div id="owned" class="chips"></div>
+              <div id="edit-enemies" class="edit-enemies"></div>
+              <div class="builder-actions"><button class="button secondary" id="add-enemy" type="button">Добавить соперника</button></div>
+            </div>
+            <div id="builder-context" class="builder-pane" role="tabpanel" aria-labelledby="tab-context" hidden></div>
+            <div id="builder-events" class="builder-pane" role="tabpanel" aria-labelledby="tab-events" hidden></div>
+            <div id="builder-json" class="builder-pane" role="tabpanel" aria-labelledby="tab-json" hidden>
+              <label class="field">Полный вход модели<textarea id="edit-json" rows="16" spellcheck="false"></textarea></label>
+              <button type="button" class="button secondary" id="apply-json">Применить JSON к форме</button>
+            </div>
+            <div class="editor-buttons">
+              <button class="button secondary" type="button" id="duplicate-frame" hidden>Сохранить новой точкой</button>
+              <button class="button primary" type="submit" id="save-frame">Рассчитать и сохранить точку</button>
+            </div>
+            <datalist id="catalog-items"></datalist>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

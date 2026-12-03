@@ -18,6 +18,16 @@ const newAbility = event => event.delivery === 'ability' || event.abilityCast ==
 const castTime = event => event.castTime ?? (event.channeling ? event.sequenceStart : undefined) ??
   Math.max(0, event.time - finite(event.cueLead));
 
+function coveredSeconds(intervals) {
+  intervals.sort((a, b) => a[0] - b[0]);
+  let seconds = 0, end = -Infinity;
+  for (const [start, stop] of intervals) {
+    seconds += Math.max(0, stop - Math.max(start, end));
+    end = Math.max(end, stop);
+  }
+  return seconds;
+}
+
 /** @typedef {{item: {key:string, name:string}, definition: {damagePenalty:number, healingPenalty:number},
  * source:string, started:number, until:number, checkedAfterExpiry?:boolean}} DeathProtection */
 
@@ -65,7 +75,8 @@ export function simulateFight(scenario, own, effects = []) {
   const items = [...unique.values()].sort((a, b) => compareKeys(a.key, b.key))
     .map(effect => ({...effect, ready: finite(own.cooldowns?.[effect.key]), pending: false, history: []}));
   const passive = items.map(item => item.passive || {});
-  const bonusHealth = passive.reduce((sum, p) => sum + finite(p.health) + own.maxHealth * finite(p.baseHealthRatio), 0);
+  const baseHealth = clamp(finite(own.baseHealth, own.maxHealth), 0, own.maxHealth);
+  const bonusHealth = passive.reduce((sum, p) => sum + finite(p.health) + baseHealth * finite(p.baseHealthRatio), 0);
   const regen = passive.reduce((sum, p) => sum + finite(p.regen), finite(own.regen));
   const startingMaxHealth = own.maxHealth + bonusHealth;
   let maxHealth = startingMaxHealth;
@@ -574,19 +585,22 @@ export function simulateFight(scenario, own, effects = []) {
       }
       if (definition.meleeBonus) buffs.push({kind, until, meleeBonus:definition.meleeBonus});
       item.ready = now + cooldown(definition);
+      act(item, 'activate', target, event.source, {until});
       return;
     }
     if (kind === 'control-immunity') {
       for (const control of activeControls('self')) if (automatic.has(control.kind)) control.end = now;
     }
-    buffs.push({kind, until: now + definition.duration, item});
+    const until = now + definition.duration;
+    buffs.push({kind, start:now, until, item});
     item.ready = now + cooldown(definition);
     if (kind === 'invulnerability') {
-      buffs.push({kind: 'after-shift', start: now + definition.duration,
-        until: now + definition.duration + definition.afterDuration,
+      buffs.push({kind: 'after-shift', start:until,
+        until:until + definition.afterDuration,
         channel: 'spirit', resistance: definition.afterResistance, spiritPower: definition.afterSpirit});
+      if (routes.length && until < horizon) push(until, 'escape-opportunity');
     }
-    act(item, 'activate', target, event.source, {until: now + definition.duration});
+    act(item, 'activate', target, event.source, {until});
   }
 
   function applyAntiheal(item, target, definition, log = true) {
@@ -815,10 +829,15 @@ export function simulateFight(scenario, own, effects = []) {
 
   function output(event) {
     if (event.target && event.target !== 'enemy') return;
+    if (health <= 0 || escaped || retreat) return;
+    const shift = buffs.find(buff => buff.kind === 'invulnerability' && buff.until > now);
+    // A tick from an already running ability requires no new action or contact.
+    const began = finite(event.appliedAt, event.time);
+    const ongoing = event.persistsAfterCaster === true && began < (shift?.start ?? now);
     const hardDisabled = activeControls('self').some(control => control.kind !== 'item-lock' && blocking.has(control.kind));
-    if (health <= 0 || escaped || retreat || hardDisabled || buffs.some(buff => buff.kind === 'invulnerability' && buff.until > now) || activeControls('self').some(control =>
-      control.kind === 'disarm' && event.delivery === 'gun' || control.kind === 'silence' && event.delivery === 'spirit')) return;
-    if (!event.synthetic) contact(event);
+    if (!ongoing && (hardDisabled || shift || activeControls('self').some(control =>
+      control.kind === 'disarm' && event.delivery === 'gun' || control.kind === 'silence' && event.delivery === 'spirit'))) return;
+    if (!event.synthetic && !ongoing) contact(event);
     let damage = Math.max(0, finite(event.damage, event.amount || 0)) *
       (event.synthetic ? finite(own.outputAdjustment?.[event.channel], 1) : 1);
     const spirit = (event.synthetic ? 0 : passive.reduce((sum, p) => sum + finite(p.spiritPower), 0)) +
@@ -833,7 +852,7 @@ export function simulateFight(scenario, own, effects = []) {
     const bypass = piercer && ordinaryShot(event) && event.bulletContact !== false ?
       (event.synthetic ? piercer.offense.chance : Number(finite(event.procRoll, finite(event.roll, .5)) < piercer.offense.chance)) : 0;
     damage = damageEnemy(recipient(event), damage, event.channel, false, distance(event), bypass);
-    if (damage <= 0) return;
+    if (damage <= 0 || ongoing) return;
     applyAllyResponses(event, 'antiheal', recipient(event));
     for (const item of items) {
       if (item.offense?.kind === 'antiheal-on-spirit' && event.channel === 'spirit') applyAntiheal(item, recipient(event), item.offense);
@@ -917,10 +936,13 @@ export function simulateFight(scenario, own, effects = []) {
     attemptEscape();
   }
   advance(horizon);
-  const intervals = controls.filter(control => control.target === 'self').map(control => [control.start, Math.min(control.end, horizon, deathAt)])
-    .filter(([start, end]) => end > start).sort((a, b) => a[0] - b[0]);
-  let controlSeconds = 0, end = -Infinity;
-  for (const [start, stop] of intervals) { controlSeconds += Math.max(0, stop - Math.max(start, end)); end = Math.max(end, stop); }
+  const activeUntil = Math.min(horizon, deathAt);
+  const controlIntervals = controls.filter(control => control.target === 'self')
+    .map(control => [control.start, Math.min(control.end, activeUntil)]);
+  const shiftIntervals = buffs.filter(buff => buff.kind === 'invulnerability')
+    .map(buff => [buff.start, Math.min(buff.until, activeUntil)]);
+  const controlSeconds = coveredSeconds(controlIntervals);
+  const actionBlockedSeconds = shiftIntervals.length ? coveredSeconds([...controlIntervals, ...shiftIntervals]) : controlSeconds;
   const role = own.role || 'carry';
   const pressureWeight = role === 'support' ? .2 : role === 'frontline' ? .25 : .35;
   const allyWeight = role === 'support' ? .6 : .2;
@@ -930,9 +952,9 @@ export function simulateFight(scenario, own, effects = []) {
   const protection = deathProtection && {start:deathProtection.started, end:deathProtection.until,
     seconds:Math.max(0, Math.min(horizon, deathProtection.until, deathAt) - deathProtection.started)};
   const utility = health + (alive ? own.maxHealth * .5 : 0) + pressureWeight * (damageDealt + healingDenied) +
-    allyWeight * allyHealth - own.maxHealth * .02 * controlSeconds;
+    allyWeight * allyHealth - own.maxHealth * .02 * actionBlockedSeconds;
   return {utility, health, maxHealth, startingMaxHealth, alive, escaped, survivalStatus, protection, damageTaken, damageDealt, healing, allyHealth,
-    allyHealing, initialAllyHealth, healingDenied, controlSeconds, enemyHealth: Object.fromEntries(enemyHealth), actions, reasons: [...reasons],
+    allyHealing, initialAllyHealth, healingDenied, controlSeconds, actionBlockedSeconds, enemyHealth: Object.fromEntries(enemyHealth), actions, reasons: [...reasons],
     buildup:Object.fromEntries(contactItems.filter(item => item.offense.kind === 'contact-buildup').map(item => [item.key, item.peakBuildup])),
     model: {version: 1, units: 'HP-equivalent surrogate; not win probability', pressureWeight, allyWeight, survivalBonus: own.maxHealth * .5}};
 }

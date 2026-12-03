@@ -363,12 +363,13 @@
     var job = {key:key, work:engine.beginLive(data, snapshot), timer:null, started:Date.now(), maxSlice:0, steps:0};
     calculation = job;
     function scheduleSlice() {
-      job.timer = $.Schedule(nativeShopOpen() ? .01 : .04, slice);
+      job.timer = $.Schedule(nativeShopOpen() ? .01 : .02, slice);
     }
     function slice() {
       if (calculation !== job || !shop.IsValid()) return;
       job.timer = null;
       var start = Date.now();
+      var budget = nativeShopOpen() ? 3 : 2;
       var failure = null;
       try {
         var step;
@@ -376,7 +377,7 @@
         do {
           step = job.work.next();
           count += 1;
-        } while (!step.done && count < 4 && Date.now() - start < 3);
+        } while (!step.done && count < 4 && Date.now() - start < budget);
         job.maxSlice = Math.max(job.maxSlice, Date.now() - start);
         job.steps += count;
         if (!step.done) {

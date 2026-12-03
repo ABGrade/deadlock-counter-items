@@ -1,6 +1,6 @@
 import { profiles, russianAliases } from '../../profiles.mjs';
 import { heroRoles } from '../../roles.mjs';
-import { buildThreats, generateScenarios, offensiveStats } from './threats.mjs';
+import { buildThreats, generateScenariosIncrementally, offensiveStats } from './threats.mjs';
 import { baseItemEffect, itemEffects, MODEL_COVERAGE, compareKeys } from './mechanics.mjs';
 import { simulateFight } from './fight.mjs';
 import { cheatDeathMatchup } from './matchup.mjs';
@@ -84,6 +84,26 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     return String(value).trim();
   }
 
+  function escapeOptions(values) {
+    if (values == null) return undefined;
+    if (!Array.isArray(values) || values.length > 8) throw new Error('own.escapeRoutes: нужен список до восьми маршрутов');
+    return values.map((route, index) => {
+      const label = `own.escapeRoutes[${index}]`;
+      const kind = route?.kind ?? 'ability';
+      if (!route || !['movement','ability'].includes(kind)) throw new Error(`${label}.kind: укажи способ отхода`);
+      return {
+        kind,
+        name:namedField(route.name, `${label}.name`),
+        readyAt:number(route.readyAt, `${label}.readyAt`, {max:600}),
+        castTime:number(route.castTime, `${label}.castTime`, {max:600}),
+        travelTime:number(route.travelTime, `${label}.travelTime`, {max:600}),
+        availableUntil:number(route.availableUntil, `${label}.availableUntil`, {max:600}),
+        success:number(route.success, `${label}.success`, {max:1}),
+        untargetableInTravel:route.untargetableInTravel === true,
+      };
+    });
+  }
+
   function normalizeOwn(input, phase, minute) {
     const hero = requiredHero(input?.hero, 'own.hero');
     const [typicalDistance, typicalStyle] = profiles[hero];
@@ -99,6 +119,9 @@ export function createCounterModel({catalog, baseHeroes, components}) {
       (profile?.perBoon?.MODIFIER_VALUE_BASE_HEALTH_FROM_LEVEL ?? 30) * boons;
     const hpDefault = Math.max(estimatedHealth, input.health ?? 0);
     const maxHealth = number(input.maxHealth, 'own.maxHealth', {fallback: hpDefault, min: 1});
+    const baseHealth = number(input.baseHealth, 'own.baseHealth', {
+      fallback: input.maxHealth == null ? estimatedHealth : maxHealth, min: 1, max: maxHealth,
+    });
     const health = number(input.health, 'own.health', {fallback: maxHealth, max: maxHealth, min: 1});
     const weapon = profile?.weapon;
     const start = Number(weapon?.damage_falloff_start_range) * .0254;
@@ -134,11 +157,15 @@ export function createCounterModel({catalog, baseHeroes, components}) {
       return [item.key, number(value, `own.cooldowns.${key}`, {fallback: 0, max: 600})];
     }));
     return {
-      hero, role, style, styleOverride: input.style, distance, health, maxHealth, resistances, reaction, weaponFalloff, weaponCadence,
+      hero, role, style, styleOverride: input.style, distance, health, maxHealth, baseHealth, resistances, reaction, weaponFalloff, weaponCadence,
       headshotRate: number(input.headshotRate, 'own.headshotRate', {fallback: .15, max: 1}),
       healthEstimated: input.health == null || input.maxHealth == null,
       healingMultiplier: number(input.healingMultiplier, 'own.healingMultiplier', {fallback: 1, max: 5}),
       itemCooldownReduction: number(input.itemCooldownReduction, 'own.itemCooldownReduction', {fallback: 0, max: .9}),
+      parryWindow:number(input.parryWindow, 'own.parryWindow', {min:.05, max:5}),
+      parryCooldown:number(input.parryCooldown, 'own.parryCooldown', {min:.1, max:120}),
+      regen:number(input.regen, 'own.regen', {max:1000}),
+      escapeRoutes:escapeOptions(input.escapeRoutes),
       cooldowns,
       souls: number(input.souls, 'own.souls', {integer: true}),
       freeSlots: number(input.freeSlots, 'own.freeSlots', {integer: true, max: 30}),
@@ -167,8 +194,13 @@ export function createCounterModel({catalog, baseHeroes, components}) {
       if (inventory === 'unknown' && selected.resolved.length) throw new Error(`enemies[${index}]: известные предметы требуют статуса partial или complete`);
       const maxHealth = number(enemy.maxHealth, `enemies[${index}].maxHealth`, {min: 1, max: 20000});
       const distance = number(enemy.distance, `enemies[${index}].distance`, {max: 500});
+      const role = enemy.role === 'auto' ? undefined : enemy.role ?? undefined;
+      const style = enemy.style === 'auto' ? undefined : enemy.style ?? undefined;
+      if (role !== undefined && !roleNames.has(role)) throw new Error(`enemies[${index}].role: неизвестная роль`);
+      if (style !== undefined && !styles.has(style)) throw new Error(`enemies[${index}].style: неизвестный стиль`);
       return {
         slot, hero: requiredHero(enemy.hero, `enemies[${index}].hero`),
+        role, style,
         items: selected.resolved.map(item => item.name),
         unknownItems: selected.unknown,
         inventory: selected.unknown.length && inventory === 'complete' ? 'partial' : inventory,
@@ -223,6 +255,8 @@ export function createCounterModel({catalog, baseHeroes, components}) {
         probability: number(scenario.probability, `${label}.probability`, {max: 1}),
         importance: number(scenario.importance, `${label}.importance`, {max: 1}),
         allyRoll: number(scenario.allyRoll, `${label}.allyRoll`, {max: 1}),
+        retreatAt:number(scenario.retreatAt, `${label}.retreatAt`, {max:600}),
+        escapeRoll:number(scenario.escapeRoll, `${label}.escapeRoll`, {max:1}),
         contributors,
         weight: number(scenario.weight, `${label}.weight`,
         {fallback: 1, min: Number.EPSILON, max: 1e6}), events};
@@ -356,7 +390,7 @@ export function createCounterModel({catalog, baseHeroes, components}) {
       role === 'frontline' || role === 'initiate' ? [.46, .18, .12, .10, .14] : [.38, .15, .30, .05, .12];
     const allyMax = scenario.allyMaxHealth ?? own.allyMaxHealth;
     const duration = Math.max(.1, scenario.duration ?? scenario.events[scenario.events.length - 1]?.time ?? 1);
-    const actions = Number(result.alive) * (1 - clamp01(result.controlSeconds / duration));
+    const actions = Number(result.alive) * (1 - clamp01(result.actionBlockedSeconds / duration));
     // Both runs use the starting HP pool with the current loadout for the health term.
     const room = Math.max(1, own.maxHealth);
     const values = [Number(result.alive), result.alive ? clamp01(result.health / Math.max(1, healthReference)) : 0,
@@ -402,14 +436,10 @@ export function createCounterModel({catalog, baseHeroes, components}) {
   function* simulateSet(scenarios, own, entries, enemyHealth, allyResponses) {
     const effects = entries.map(item => modelEffects.get(item.key) ?? baseItemEffect(item));
     const results = [];
-    let started = Date.now();
     for (const scenario of scenarios) {
       results.push(simulateFight({...scenario, allyHealth: scenario.allyHealth ?? own.allyHealth,
         enemyHealth, allyResponses}, own, effects));
-      if (Date.now() - started >= 6) {
-        yield;
-        started = Date.now();
-      }
+      yield;
     }
     return results;
   }
@@ -437,9 +467,9 @@ export function createCounterModel({catalog, baseHeroes, components}) {
 
   function outcomeTrace(result) {
     const {health, maxHealth, alive, escaped, survivalStatus, protection, damageDealt, damageTaken,
-      controlSeconds, healing, healingDenied, allyHealth, actions, buildup} = result;
+      controlSeconds, actionBlockedSeconds, healing, healingDenied, allyHealth, actions, buildup} = result;
     return {health, maxHealth, alive, escaped, survivalStatus, protection, damageDealt, damageTaken,
-      controlSeconds, healing, healingDenied, allyHealth, actions, buildup};
+      controlSeconds, actionBlockedSeconds, healing, healingDenied, allyHealth, actions, buildup};
   }
 
   function purchaseRow(item, mode, confidence, scoreExact) {
@@ -583,7 +613,15 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     const unsupported = availableCandidates.filter(item => !modelEffects.get(item.key)).map(item => item.name);
     const unknownOwn = own.itemEntries.filter(item => !modelEffects.get(item.key)).map(item => item.name);
     const threats = buildThreats(snapshot, catalog, baseHeroes);
-    const scenarios = scenarioProbabilities(!enemies.length ? [] : snapshot.scenarios ?? generateScenarios(snapshot, threats), snapshot, !!snapshot.scenarios);
+    const generated = [];
+    if (enemies.length && !snapshot.scenarios) {
+      yield;
+      for (const scenario of generateScenariosIncrementally(snapshot, threats)) {
+        generated.push(scenario);
+        yield;
+      }
+    }
+    const scenarios = scenarioProbabilities(!enemies.length ? [] : snapshot.scenarios ?? generated, snapshot, !!snapshot.scenarios);
     const confidence = snapshot.scenarios ? 'requested-scenarios' : 'synthetic';
     const responses = snapshot.encounter.allyResponses;
     const reviewRows = includeReview ? [] : undefined;

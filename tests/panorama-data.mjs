@@ -105,9 +105,15 @@ try {
     const job=live.DeadlockCounterEngine.beginLive(live.DeadlockCounterData,{
       own:'Mina', enemies:['Wraith'], minute:25, enemyLoadouts, deaths, recordTelemetry:true,
     });
-    let step=job.next();
-    while(!step.done) step=job.next();
-    return step.value;
+    let step=job.next(), pauses=0;
+    while(!step.done) {
+      pauses += 1;
+      step=job.next();
+    }
+    const result = step.value;
+    assert.ok(pauses >= result.diagnostic.scenarioCount * result.diagnostic.rated,
+      'the game can pause between individual simulated fights');
+    return result;
   };
   const gun = evaluate([{items:['Glass Cannon','Lucky Shot'],inventory:'partial'}]);
   const spirit = evaluate([{items:['Boundless Spirit','Mystic Reverb'],inventory:'partial'}]);

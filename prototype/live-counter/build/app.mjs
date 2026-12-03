@@ -430,7 +430,15 @@ try {
     preset.append(option);
   }
   if (presets.fullTeam) preset.value = 'fullTeam';
-  await showPreset();
+  const transfer = sessionStorage.getItem('counter-items-lab-frame');
+  if (transfer) {
+    sessionStorage.removeItem('counter-items-lab-frame');
+    const {input, item} = JSON.parse(transfer);
+    snapshot.value = JSON.stringify(input, null, 2);
+    reviewItem = item;
+    field('result-page').querySelector('[data-page=review]').click();
+    await calculate();
+  } else await showPreset();
 } catch (error) {
   summary.classList.add('error');
   summary.textContent = error.message;

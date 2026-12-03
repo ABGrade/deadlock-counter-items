@@ -2,14 +2,21 @@ import {execFile} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
+import {join} from 'node:path';
 import {parseArgs} from 'node:util';
 import {analyzeMatch} from '../model.mjs';
+import {parseReplays} from '../replay.mjs';
+import {reviewRoleFit, roleReviewPresets} from '../role-review.mjs';
+import {heroRoles} from '../../../roles.mjs';
 
 const jsonFile = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const catalog = jsonFile('../../../data/catalog.json');
 const metadata = {
   items: Object.fromEntries(catalog.items.map(item => [item.key, item.id])),
-  heroes: Object.fromEntries(catalog.heroes.map(hero => [hero.name, {id: hero.id, nameRu: hero.nameRu}])),
+  heroes: Object.fromEntries(catalog.heroes.map(hero => [hero.name, {id: hero.id, nameRu: hero.nameRu,
+    lateRole:heroRoles[hero.name]?.late}])),
+  itemDetails: Object.fromEntries(catalog.items.filter(item => item.tier <= 4).map(item =>
+    [item.key, {name:item.name, nameRu:item.nameRu, cost:item.cost, category:item.category}])),
 };
 const cheatDeath = {
   minute: 24, own: {hero: 'Mina', souls: 6400, freeSlots: 1},
@@ -42,7 +49,15 @@ const buildupVictor = {
   enemies:[{hero:'Victor',slot:'target',maxHealth:2400}],
   candidates:['Toxic Bullets','Inhibitor','Healbane','Decay'],
 };
+const labMatch = {
+  minute:12, scenarioCount:12,
+  enemies:['Bebop','Seven','Lady Geist','Ivy','Abrams','Wraith'].map((hero, index) => ({hero,slot:String(index+1)})),
+};
 const presets = {
+  labHaze: {title:'Хейза · керри', note:'Контрольные минуты на одном составе. Измени закуп на любой точке в редакторе.',
+    input:{...labMatch, own:{hero:'Haze',role:'carry',items:['Rapid Rounds','Swift Striker']}}},
+  labGraves: {title:'Грейвс · давление с первой линии', note:'Тот же состав соперников с ролью контроля зоны. Роль можно менять в редакторе.',
+    input:{...labMatch, own:{hero:'Graves',role:'zone',items:['Restorative Shot','Mystic Shot']}}},
   weapon: {title: 'Wraith · пулевой закуп', note: 'Сравни защиту от пуль и Spirit при оружейных предметах Wraith.',
     input: jsonFile('../examples/weapon.json')},
   spirit: {title: 'Wraith · Spirit-закуп', note: 'Тот же матчап с другими предметами Wraith.',
@@ -113,19 +128,86 @@ const presets = {
 };
 const setup = JSON.stringify({presets, metadata});
 const assets = new Map([
-  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/', ['lab.html', 'text/html; charset=utf-8']],
+  ['/scenario', ['index.html', 'text/html; charset=utf-8']],
+  ['/lab.css', ['lab.css', 'text/css; charset=utf-8']],
+  ['/lab.mjs', ['lab.mjs', 'text/javascript; charset=utf-8']],
+  ['/lab-situation.mjs', ['lab-situation.mjs', 'text/javascript; charset=utf-8']],
+  ['/lab-context.mjs', ['lab-context.mjs', 'text/javascript; charset=utf-8']],
+  ['/lab-events.mjs', ['lab-events.mjs', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
 ]);
 
 function send(response, status, type, body) {
   response.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff'});
+    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy':'no-referrer'});
   response.end(body);
 }
 
 function json(response, status, data) {
   send(response, status, 'application/json; charset=utf-8', JSON.stringify(data));
+}
+
+const replays = new Map();
+const replaySummaries = () => [...replays.values()].map(({key, own, training, build, client, lastSecond, frames, source}) =>
+  ({key, own, training, build, client, lastSecond, frames:frames.length, source}));
+
+function importReplays(text, source) {
+  const parsed = parseReplays(text);
+  for (const replay of parsed) replays.set(replay.key, {...replay, source});
+  return parsed.map(replay => replay.key);
+}
+
+async function requestBody(request, limit) {
+  const buffers = [];
+  let size = 0;
+  for await (const buffer of request) {
+    size += buffer.length;
+    if (size <= limit) buffers.push(buffer);
+  }
+  return size <= limit ? Buffer.concat(buffers).toString('utf8') : null;
+}
+
+async function labImport(request, response) {
+  if (request.headers['content-type'] !== 'application/octet-stream') {
+    return json(response, 415, {error:'Выбери console.log или JSONL регистратора.'});
+  }
+  const raw = await requestBody(request, 32 * 1024 * 1024);
+  if (raw === null) return json(response, 413, {error:'Журнал больше 32 МБ.'});
+  const added = importReplays(raw, 'Импорт');
+  if (!added.length) return json(response, 422, {error:'В файле нет расчётов Counter Items.'});
+  return json(response, 201, {added, replays:replaySummaries()});
+}
+
+const index = score => Math.round(105 * score / (score + 5));
+function liveRows(items) {
+  return items.map(({key, name, nameRu, netCost, status, scoreExact, actions}) =>
+    ({key, name, nameRu, netCost, status, liveScore:index(scoreExact), actions}));
+}
+
+async function labEvaluate(request, response) {
+  if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) {
+    return json(response, 415, {error:'Ожидается снимок в JSON.'});
+  }
+  const raw = await requestBody(request, 1_048_576);
+  if (raw === null) return json(response, 413, {error:'Снимок больше 1 МБ.'});
+  const start = performance.now();
+  try {
+    const {input, budget = 6400, item, role} = JSON.parse(raw);
+    if (![1600, 3200, 6400].includes(budget)) return json(response, 400, {error:'Неизвестный бюджет.'});
+    const result = analyzeMatch(input, {review:true,teamLimit:Infinity});
+    const {own, threatSummary, threats, byHero, review} = result;
+    const fit = reviewRoleFit(result, {budget,role});
+    return json(response, 200, {elapsedMs:performance.now()-start, fit,
+      current:{team:liveRows(result.team), bySlot:byHero.map(hero => liveRows(hero.byBudget[budget])),
+        own, damageMix:threatSummary.distribution,
+        threats:threats.map(({hero, items, inventory, distribution}) => ({hero,items,inventory,distribution}))},
+      ...(item ? {review:review?.items.find(row => row?.key === item) ?? null} : {}),
+    });
+  } catch (error) {
+    return json(response, 400, {error:error.message});
+  }
 }
 
 let previous;
@@ -156,15 +238,36 @@ async function evaluate(request, response) {
   return json(response, 200, data);
 }
 
-const {values} = parseArgs({options: {open: {type: 'boolean'}, port: {type: 'string'}}});
+const {values} = parseArgs({options: {open: {type: 'boolean'}, port: {type: 'string'},
+  log:{type:'string',multiple:true}, assets:{type:'string'}}});
 const port = Number(values.port ?? '8766');
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Некорректный номер порта');
 
+for (const [index, path] of (values.log ?? []).entries()) {
+  try { importReplays(readFileSync(path, 'utf8'), `Журнал ${index + 1}`); }
+  catch { console.error(`Не удалось прочитать журнал ${index + 1}.`); }
+}
+
 const server = createServer(async (request, response) => {
   try {
-    const path = request.url?.split('?')[0];
+    if (!/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(request.headers.host ?? '')) {
+      return json(response, 403, {error:'Стенд доступен с локального адреса.'});
+    }
+    const address = new URL(request.url, 'http://127.0.0.1');
+    const path = address.pathname;
+    if (path.startsWith('/lab-') && request.headers['sec-fetch-site'] === 'cross-site') {
+      return json(response, 403, {error:'Стенд доступен с локального адреса.'});
+    }
+    if (request.method === 'POST' && path === '/lab-import') return await labImport(request, response);
+    if (request.method === 'POST' && path === '/lab-evaluate') return await labEvaluate(request, response);
     if (request.method === 'POST' && path === '/evaluate') return await evaluate(request, response);
     if (request.method !== 'GET') return json(response, 405, {error: 'Метод не поддерживается'});
+    if (path === '/lab-config') return json(response, 200, {metadata, replays:replaySummaries(),
+      presets:{...presets,...roleReviewPresets}});
+    if (path === '/lab-replay') {
+      const replay = replays.get(address.searchParams.get('key'));
+      return replay ? json(response, 200, replay) : json(response, 404, {error:'Запись не найдена.'});
+    }
     if (path === '/setup') return send(response, 200, 'application/json; charset=utf-8', setup);
     const asset = assets.get(path);
     if (asset) {
@@ -174,7 +277,9 @@ const server = createServer(async (request, response) => {
     const image = path?.match(/^\/(items|heroes)\/(\d+)\.webp$/);
     if (image) {
       const folder = image[1] === 'items' ? 'item-icons' : 'portraits';
-      return send(response, 200, 'image/webp', await readFile(new URL(`../../../data/${folder}/${image[2]}.webp`, import.meta.url)));
+      const file = values.assets ? join(values.assets, folder, `${image[2]}.webp`) :
+        new URL(`../../../data/${folder}/${image[2]}.webp`, import.meta.url);
+      return send(response, 200, 'image/webp', await readFile(file));
     }
     return json(response, 404, {error: 'Файл не найден'});
   } catch (error) {

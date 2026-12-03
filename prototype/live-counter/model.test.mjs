@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { analyzeMatch, normalizeSnapshot, scoreScenarios } from './model.mjs';
+import { offensiveStats } from './threats.mjs';
 
 const example = name => JSON.parse(readFileSync(new URL(`./examples/${name}.json`, import.meta.url), 'utf8'));
 const {heroes:catalogHeroes} = JSON.parse(readFileSync(new URL('../../data/catalog.json', import.meta.url), 'utf8'));
@@ -46,6 +47,26 @@ test('resistance earns credit for health saved above the hero’s unequipped max
   assert.equal(result.byBudget[3200].team[0]?.name,'Bullet Resilience');
   assert.ok(Math.abs(result.team[0].scoreExact - 18 * 70 / 1375) < 1e-10);
   assert.equal(result.team.find(item => item.name === 'Spirit Resilience').scoreExact,0);
+});
+
+test('a short exchange counts time when Ethereal Shift prevents the buyer from acting', () => {
+  const result = analyzeMatch({minute:0, own:{hero:'Warden', maxHealth:1000},
+    enemies:[{hero:'Bebop', slot:'bebop'}], candidates:['Ethereal Shift'],
+    scenarios:[{id:'one-hit',duration:8,events:[{time:2,kind:'attack',source:'bebop',
+      channel:'spirit',damage:100,burst:true,cueLead:1,cueReliability:1}]}],
+  }, {review:true});
+  const outcome = result.review.items[0].outcomes[0];
+  assert.equal(outcome.after.damageTaken, 0);
+  assert.equal(outcome.after.actionBlockedSeconds, 4);
+  assert.ok(outcome.gain < 0);
+  assert.equal(result.team[0].scoreExact, 0);
+});
+
+test('Colossus only contributes its permanent damage bonus to baseline pressure', () => {
+  const {items} = JSON.parse(readFileSync(new URL('../../data/catalog.json', import.meta.url), 'utf8'));
+  const colossus = offensiveStats(items.find(item => item.key === 'upgrade_colossus'));
+  assert.equal(colossus.weaponDamage, 15);
+  assert.equal(colossus.meleeDamage, 0);
 });
 
 test('a real purchase snapshot changes both inferred threats and estimated protection', () => {
