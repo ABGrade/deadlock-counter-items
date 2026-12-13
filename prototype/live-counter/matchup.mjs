@@ -34,6 +34,11 @@ const disengage = {
   Wraith: ['Project Mind', .87],
 };
 
+export function escapeAbility(actor) {
+  const name = disengage[actor.hero]?.[0];
+  return actor.abilityData?.find(skill => skill.movement && name?.split(' / ').includes(skill.name))?.name;
+}
+
 export function escapeRating(hero) {
   return disengage[hero]?.[1] ?? .22;
 }

@@ -1,10 +1,151 @@
 {
   "metadata": {
-    "date": "2026-12-01",
-    "clientVersion": 6890,
+    "date": "2026-12-12",
+    "clientVersion": 6913,
+    "verifiedClient": 6913,
     "sources": {
-      "heroes": "https://api.deadlock-api.com/v1/assets/heroes?only_active=true&language=english&client_version=6890",
-      "items": "https://api.deadlock-api.com/v1/assets/items?language=english&client_version=6890"
+      "heroes": "https://api.deadlock-api.com/v1/assets/heroes?only_active=true&language=english&client_version=6911",
+      "items": "https://api.deadlock-api.com/v1/assets/items?language=english&client_version=6911"
+    },
+    "investment": {
+      "weapon": [
+        [
+          800,
+          9
+        ],
+        [
+          1600,
+          12
+        ],
+        [
+          2400,
+          15
+        ],
+        [
+          3200,
+          18
+        ],
+        [
+          4800,
+          46
+        ],
+        [
+          6400,
+          54
+        ],
+        [
+          8000,
+          62
+        ],
+        [
+          11200,
+          74
+        ],
+        [
+          16000,
+          86
+        ],
+        [
+          22400,
+          100
+        ],
+        [
+          28800,
+          115
+        ]
+      ],
+      "vitality": [
+        [
+          800,
+          9
+        ],
+        [
+          1600,
+          12
+        ],
+        [
+          2400,
+          15
+        ],
+        [
+          3200,
+          20
+        ],
+        [
+          4800,
+          38
+        ],
+        [
+          6400,
+          42
+        ],
+        [
+          8000,
+          46
+        ],
+        [
+          11200,
+          50
+        ],
+        [
+          16000,
+          54
+        ],
+        [
+          22400,
+          60
+        ],
+        [
+          28800,
+          66
+        ]
+      ],
+      "spirit": [
+        [
+          800,
+          7
+        ],
+        [
+          1600,
+          11
+        ],
+        [
+          2400,
+          15
+        ],
+        [
+          3200,
+          19
+        ],
+        [
+          4800,
+          38
+        ],
+        [
+          6400,
+          45
+        ],
+        [
+          8000,
+          52
+        ],
+        [
+          11200,
+          59
+        ],
+        [
+          16000,
+          66
+        ],
+        [
+          22400,
+          75
+        ],
+        [
+          28800,
+          100
+        ]
+      ]
     }
   },
   "heroes": [
@@ -28,7 +169,7 @@
           "descriptionRu": "Инфернус изрыгает зажигательную смесь, которая наносит спиритический урон, накладывает замедление и покрывает цели напалмом.\nВыброс напалма, усиливающего урон\nЭффект от «Напалма»: +20% к краже здоровья\nЭффект от «Напалма»: +17% к получаемому урону и -33% от лечения",
           "properties": {
             "AbilityCooldown": {
-              "value": 25.0,
+              "value": 25,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -140,7 +281,7 @@
               }
             },
             "Damage": {
-              "value": 40.0,
+              "value": 40,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -200,6 +341,7 @@
         {
           "id": 3516947824,
           "key": "ability_flame_dash",
+          "movement": true,
           "slot": "signature2",
           "name": "Flame Dash",
           "nameRu": "Пламенный рывок",
@@ -207,7 +349,7 @@
           "descriptionRu": "Инфернус мчится вперёд, получая slow resistance и оставляя за собой пламенный след, который наносит постепенный спиритический урон.\nУдерживайте [W] , когда умение активно, чтобы ускориться.\nИнфернус бежит вперёд, оставляя за собой следы пламени\n+1.0 сек. к длительности и +20.0 ед. к урону в секунду\nУмение получает 2 заряда с интервалом между применениями в 14 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 38.0,
+              "value": 38,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -269,7 +411,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "14",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -315,7 +457,7 @@
               }
             },
             "DPS": {
-              "value": 30.0,
+              "value": 30,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -529,7 +671,7 @@
               }
             },
             "DPS": {
-              "value": 14.0,
+              "value": 14,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -556,7 +698,7 @@
           "descriptionRu": "Инфернус становится живой бомбой, которая взрывается после задержки, нанося всем врагам поблизости спиритический урон и накладывая на них оглушение\nДанное умение нельзя прервать.\nПосле небольшой задержки Инфернус оглушает врагов поблизости\n-65.0 сек. от перезарядки и +100.0% к краже здоровья при взрыве\n+0.9 сек. к длительности оглушения и +10 м к радиусу\nУвеличенный множитель спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 190.0,
+              "value": 190,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -661,7 +803,7 @@
               }
             },
             "Damage": {
-              "value": 125.0,
+              "value": 125,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -743,7 +885,7 @@
           "descriptionRu": "Семь запускает шаровую молнию, которая движется по прямой и наносит урон всем целям в радиусе своего действия. Молния замедляется, если попадает во врагов, и останавливается, если на пути оказываются элементы игрового мира.\nЗапуск разрушительной шаровой молнии\n-28% от скорости передвижения поражённых целей и +1 сек. к длительности действия\n+58.5 ед. к урону в секунду и +1.75 м к радиусу",
           "properties": {
             "AbilityCooldown": {
-              "value": 26.0,
+              "value": 26,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -843,7 +985,7 @@
               }
             },
             "DPS": {
-              "value": 75.0,
+              "value": 75,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -891,7 +1033,7 @@
           "descriptionRu": "Семь накладывает заряд на вражеского героя. После короткой задержки заряд наносит урон и оглушает врагов в радиусе действия.\nПрименение отложенного оглушающего заряда к вражеским героям\n+7 м к радиусу\n+5 м к дальности применения\n+1.1 сек. к длительности оглушения\n+160 ед. к урону",
           "properties": {
             "AbilityCooldown": {
-              "value": 42.0,
+              "value": 42,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -991,7 +1133,7 @@
               }
             },
             "Damage": {
-              "value": 35.0,
+              "value": 35,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -1033,7 +1175,7 @@
           "descriptionRu": "Пули героя наносят электрический урон цели. Электрический заряд также отскакивает во врагов, которые находятся рядом с целью. Заряд выпускается раз за очередь.\nСоздание электрических дуг при выстрелах\n+3 м/c к скорости передвижения\n+8 ед. урону и увеличенный множитель спиритической мощи\n+10 сек. к длительности\n-15% от сопротивляемости спиритизму у целей",
           "properties": {
             "AbilityCooldown": {
-              "value": 50.0,
+              "value": 50,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -1190,7 +1332,7 @@
           "descriptionRu": "Семь образует вокруг себя грозовое облако, которое наносит урон всем врагам в радиусе действия. Враги не получают урона, если находятся вне вашей видимости.\nПоражение электрическим разрядом всех врагов в большой области\n+55% к сопротивляемости пулям во время применения грозового облака\n+7 сек. ко времени применения\n+10 м к финальному радиусу\n+5 м к начальному радиусу\n+65.0 ед. к урону в секунду\n+4 м/с к скорости полёта",
           "properties": {
             "AbilityCooldown": {
-              "value": 205.0,
+              "value": 205,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -1300,7 +1442,7 @@
               }
             },
             "DPS": {
-              "value": 95.0,
+              "value": 95,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -1350,7 +1492,7 @@
               "value": "0.25"
             },
             "LightningStrikeDamage": {
-              "value": 75.0,
+              "value": 75,
               "label": "Strike Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -1390,7 +1532,7 @@
           "descriptionRu": "Виндикта бросает кол, который приковывает врагов к месту приземления. Враги могут перемещаться только на длину привязи.\nБросок кола, приковывающего врагов\n+0.75 сек. приковывания и +2 м к радиусу",
           "properties": {
             "AbilityCooldown": {
-              "value": 40.0,
+              "value": 40,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -1480,7 +1622,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 40.0,
+              "value": 40,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -1537,6 +1679,7 @@
         {
           "id": 1796564033,
           "key": "citadel_ability_hornet_leap",
+          "movement": true,
           "slot": "signature2",
           "name": "Flight",
           "nameRu": "Полёт",
@@ -1544,7 +1687,7 @@
           "descriptionRu": "Виндикта взмывает в воздух и летит. Во время полёта её оружие наносит дополнительный спиритический урон, а предметы имеют повышенную дальность действия.\nУсиление оружия в полёте\n+50% к базовому боезапасу на время полёта\nУбийство героя продлевает действие\n+10.0 ед. к спиритическому урону с увеличенным множителем спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 42.0,
+              "value": 42,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -1672,7 +1815,7 @@
               "postfix": "%"
             },
             "MagicDamagePerBullet": {
-              "value": 10.0,
+              "value": 10,
               "label": "Spirit Damage Per Bullet",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -1701,7 +1844,7 @@
           "descriptionRu": "Ворон-фамильяр наносит урон при попадании, уменьшает сопротивляемость цели пулям и вызывает кровотечение, урон которого пропорционален текущему здоровью цели.\nЦель будет долго истекать кровью\nСнижает получаемое лечение на -35%.\n+0.5% к урону от кровотечения\n-16.0 сек. от перезарядки\n+2 сек. к длительности\n-8% от сопротивляемости пулям\n-8% от сопротивляемости спиритизму",
           "properties": {
             "AbilityCooldown": {
-              "value": 32.0,
+              "value": 32,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -1799,7 +1942,7 @@
               "value": "1.0"
             },
             "ImpactDamage": {
-              "value": 40.0,
+              "value": 40,
               "label": "Impact Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -1869,7 +2012,7 @@
           "descriptionRu": "Виндикта совершает из своей винтовки мощный дальний выстрел. Если он производится до накопления полного заряда (раньше чем через 1.0 сек. после взгляда в прицел), урона наносится меньше. Врагам, у которых меньше 50% здоровья, наносится дополнительный урон. Если выстрел оказывается смертельным, Виндикта получает бонус к урону от оружия.\nСнайперский выстрел по раненым целям с нанесением большого урона",
           "properties": {
             "AbilityCooldown": {
-              "value": 55.0,
+              "value": 55,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -1964,7 +2107,7 @@
               "postfix": "m"
             },
             "Damage": {
-              "value": 90.0,
+              "value": 90,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -1977,7 +2120,7 @@
               "value": "4.0"
             },
             "LowHealthEnemyDamageBonus": {
-              "value": 90.0,
+              "value": 90,
               "label": "Max Bonus Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -2051,7 +2194,7 @@
           "descriptionRu": "Леди Гайст жертвует частью здоровья, чтобы бросить бомбу, которая наносит урон после короткого времени зарядки.\nУрон, наносимый себе, — спиритический, и его можно уменьшить.\nЗапуск разрушительной бомбы за счёт части здоровья\n+2 м к радиусу и +45.0 ед. к урону.\nПосле взрыва на земле образуется токсичный остаток, который наносит 30.0% от первоначального урона в секунду в течение 6 с.",
           "properties": {
             "AbilityCooldown": {
-              "value": 14.0,
+              "value": 14,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -2146,7 +2289,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 85.0,
+              "value": 85,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -2180,7 +2323,7 @@
               "value": "4"
             },
             "BloodSpillDPSPercent": {
-              "value": 0.0
+              "value": 0
             },
             "BloodSpillDuration": {
               "value": "0",
@@ -2204,7 +2347,7 @@
           "descriptionRu": "Леди Гайст создаёт путы, которыми постепенно высасывает здоровье у врагов и лечит себя. Цель должна находиться в пределах видимости и радиуса действия. Во время действия можно стрелять и применять другие умения, но скорость передвижения снижается.\nНажмите , чтобы излечивать союзных героев.\nПостепенная кража здоровья у врага\nДаёт умению систему зарядов и добавляет 2 к их числу. Увеличивает масштабирование от спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 34.0,
+              "value": 34,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -2266,7 +2409,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "0.1",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -2307,7 +2450,7 @@
               "value": "32"
             },
             "LifeDrainPerSecond": {
-              "value": 24.0,
+              "value": 24,
               "label": "Damage Per Second",
               "postfix": "",
               "scale_function": {
@@ -2345,7 +2488,7 @@
           "descriptionRu": "Леди Гайст жертвует частью здоровья, чтобы бросить кровавые осколки, которые накладывают суммирующийся эффект порчи. Каждая ед. эффекта замедляет жертву и увеличивает урон, получаемый от Леди Гайст. Замедление со временем ослабевает.\nСуммирование усиленного урона врагу\n+25.199999 ед. к урону и +4 к числу кровавых осколков\n+8% к повышению урона",
           "properties": {
             "AbilityCooldown": {
-              "value": 6.0,
+              "value": 6,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -2435,7 +2578,7 @@
               "postfix": "%"
             },
             "HealthToDamage": {
-              "value": 23.0,
+              "value": 23,
               "label": "Damage",
               "postfix": "",
               "scale_function": {
@@ -2507,7 +2650,7 @@
           "descriptionRu": "Леди Гайст обменивается уровнем здоровья с вражеским героем. Для умения определены нижние пределы уменьшения здоровья врага и увеличения своего.\nОбмен уровнем здоровья с вражеским героем\nНа врагов в радиусе 25 м накладывается безмолвие на 3 сек.\nПри применении: +60 ед. к спиритической мощи, +40% к скорострельности и +50% к сопротивляемости спиритизму на 8 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 220.0,
+              "value": 220,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -2696,7 +2839,7 @@
           "descriptionRu": "Абрамс высасывает здоровье врагов поблизости, нанося постепенный спиритический урон и получая лечение в размере части нанесённого урона.\nВысасывание здоровья у врагов поблизости\n+2 м к радиусу и +22.0 ед. к урону в секунду с увеличенным множителем спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 42.0,
+              "value": 42,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -2816,7 +2959,7 @@
               }
             },
             "DPS": {
-              "value": 22.0,
+              "value": 22,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -2835,6 +2978,7 @@
         {
           "id": 2824119765,
           "key": "citadel_ability_bull_charge",
+          "movement": true,
           "slot": "signature2",
           "name": "Shoulder Charge",
           "nameRu": "Плечом вперёд",
@@ -2842,7 +2986,7 @@
           "descriptionRu": "Абрамс мчится вперёд и тащит за собой поражённых врагов. При ударе героев об стену на них накладывается оглушение.\nПри столкновении с героями скорость рывка увеличивается.\nАбрамс совершает рывок и тащит врагов за собой\nНакладывает замедление в 32.0% на 3 сек.\nПри ударе об стену: +0.8 сек. к длительности оглушения\n-18 сек. от перезарядки\nПри столкновении с героем: +1.5 ед. к урону от оружия на 6 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 33.0,
+              "value": 33,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -2932,7 +3076,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 30.0,
+              "value": 30,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -3165,6 +3309,7 @@
         {
           "id": 509856396,
           "key": "citadel_ability_bull_leap",
+          "movement": true,
           "slot": "signature4",
           "name": "Seismic Impact",
           "nameRu": "Сейсмический удар",
@@ -3172,7 +3317,7 @@
           "descriptionRu": "Абрамс подпрыгивает высоко в воздух, а затем обрушивается на землю, нанося спиритический урон и накладывая оглушение.\nОбрушивается на врагов сверху и оглушает их\nПри применении герой становится неудержимым на 5 сек. и получает +6 м к радиусу удара",
           "properties": {
             "AbilityCooldown": {
-              "value": 215.0,
+              "value": 215,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -3280,7 +3425,7 @@
               }
             },
             "Damage": {
-              "value": 100.0,
+              "value": 100,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -3364,7 +3509,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "AbilityCooldown_scale_function",
                 "specific_stat_scale_type": "ETechCooldown",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "AbilityDuration": {
@@ -3385,7 +3530,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "AbilityCastRange_scale_function",
                 "specific_stat_scale_type": "ETechRange",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "AbilityUnitTargetLimit": {
@@ -3500,7 +3645,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "card_gen",
                 "specific_stat_scale_type": "ETechCooldown",
-                "stat_scale": -1.0
+                "stat_scale": -1
               }
             },
             "ProjectileOriginHeightOffset": {
@@ -3572,6 +3717,7 @@
         {
           "id": 4147641675,
           "key": "citadel_ability_projectmind",
+          "movement": true,
           "slot": "signature2",
           "name": "Project Mind",
           "nameRu": "Проекция разума",
@@ -3579,7 +3725,7 @@
           "descriptionRu": "Телепортация в указанное место.\nТелепортация в указанное место\nБарьер прочностью в 300 ед. на 5 сек. Прочность растёт со спиритической мощью.",
           "properties": {
             "AbilityCooldown": {
-              "value": 50.0,
+              "value": 50,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -3681,7 +3827,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "CombatBarrier_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BarrierDuration": {
@@ -3961,7 +4107,7 @@
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "Damage_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "LiftChainRadius": {
@@ -4015,7 +4161,7 @@
           "descriptionRu": "Макгиннис развёртывает турель, которая стреляет по врагам, нанося постепенный спиритический урон. Через некоторое время турель исчезает.\nТурели наносят меньше урона солдатам и ключевым целям.\nМакгиннис развёртывает автоматическую мини-турель\n+10 ед. к урону турели в секунду и +10 м к дальности её атаки\n+25% к скорострельности турели и +12 сек. ко времени её действия",
           "properties": {
             "AbilityCooldown": {
-              "value": 18.0,
+              "value": 18,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -4127,7 +4273,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "TurretBaseHealth_scale_function",
                 "specific_stat_scale_type": "ELevelUpBoons",
-                "stat_scale": 10.0
+                "stat_scale": 10
               }
             },
             "TurretAttackRange": {
@@ -4160,7 +4306,7 @@
               "value": "0.2"
             },
             "TurretDPS": {
-              "value": 24.0,
+              "value": 24,
               "label": "Turret DPS",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -4237,7 +4383,7 @@
           "descriptionRu": "Макгиннис выпускает призрака, который лечит союзников поблизости.\nВызов лечебного призрака\n+1.5 сек. к длительности.\n-20.0 сек. от перезарядки и +100.0% к восстановлению выносливости\n+2.0% к восстановлению от макс. здоровья.\n+3 м к радиусу лечения.\n+40% к сопротивляемости спиритизму.",
           "properties": {
             "AbilityCooldown": {
-              "value": 50.0,
+              "value": 50,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -4389,7 +4535,7 @@
           "descriptionRu": "Макгиннис создаёт стену, которая при появлении накладывает замедление на задетых врагов. При возведении стена разделяет местность пополам и наносит урон врагам поблизости.\nПосле применения нажмите или 3-е умение , чтобы возвести стену раньше.\nСтену можно разрушить ударами ближнего боя.\nМакгиннис создаёт стену, которая блокирует врагов\nНа 7 сек. Макгиннис получает бонус в 20% к урону, наносимому поражённым врагам\n-20.0 сек. от перезарядки и +2.0 сек. к длительности\nВозле стены на 8 сек. развёртываются 2 мини-турели\n+24% к замедлению",
           "properties": {
             "AbilityCooldown": {
-              "value": 50.0,
+              "value": 50,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -4492,7 +4638,7 @@
               "value": "175"
             },
             "Damage": {
-              "value": 60.0,
+              "value": 60,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -4581,7 +4727,7 @@
           "descriptionRu": "Макгиннис выпускает залп ракет, которые бьют по заданному месту.\nМакгиннис замедляется, но может расходовать выносливость.\nБомбардировка указанной области ракетами\nЗамедление передвижения и рывка на 24% на 1 сек.\n-45.0 сек. от перезарядки и +6.0 сек. к длительности\n+2 м к радиусу и +15.0 ед. к урону от ракеты с увеличенным множителем спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 200.0,
+              "value": 200,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -4671,7 +4817,7 @@
               "postfix": "%"
             },
             "DamagePerRocket": {
-              "value": 21.0,
+              "value": 21,
               "label": "Damage Per Rocket",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -4783,7 +4929,7 @@
           "descriptionRu": "Парадокс бросает гранату, которая начинает пульсировать при приземлении. Каждый импульс увеличивает радиус действия, наносит жертве спиритический урон, замедляет для неё время и накладывает на неё накапливаемый эффект повышения урона, получаемого от Парадокс.\nБросок гранаты, которая наносит урон и замедляет время при пульсации\n+20.0 ед. к урону от импульса и увеличенный множитель спиритической мощи\n+4.0% к повышению урона и +1.6 сек. к длительности",
           "properties": {
             "AbilityCooldown": {
-              "value": 32.0,
+              "value": 32,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -4899,7 +5045,7 @@
               "postfix": "s"
             },
             "PulseDamage": {
-              "value": 35.0,
+              "value": 35,
               "label": "Pulse Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -4950,7 +5096,7 @@
           "descriptionRu": "Создаёт стену, которая останавливает время для всех попадающих в неё вражеских снарядов и пуль, а также увеличивает скорость и урон пуль, выпущенных союзниками.\nКоснувшиеся стены враги ненадолго замедляются.\nСоздание стены, которая значительно замедляет снаряды\n+3.5 сек. к длительности\n+3 м к ширине\n+1 м к высоте\nНакладывает на врагов безмолвие на 2.3 сек.\n+35.0% к урону от оружия.\n+2 заряда",
           "properties": {
             "AbilityCooldown": {
-              "value": 25.0,
+              "value": 25,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -5012,7 +5158,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "2",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -5122,7 +5268,7 @@
           "descriptionRu": "Парадокс заряжает выстрел мощной энергией времени, которая наносит спиритический урон и останавливает время для поражённых врагов. Наносимый урон увеличивается с ростом урона от оружия. Во время зарядки скорость передвижения повышается.\nНаходясь в воздухе во время зарядки, нажмите , чтобы замедлить время для себя.\nЗаряд оружия для нанесения большого урона и остановки времени\n-12.0 сек. от перезарядки\nУвеличенный множитель скорости\n+2 сек. к длительности действия заряда и +40% к увеличению урона",
           "properties": {
             "AbilityCooldown": {
-              "value": 28.0,
+              "value": 28,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -5233,7 +5379,7 @@
               }
             },
             "MinBonusBulletDamage": {
-              "value": 5.0,
+              "value": 5,
               "label": "Min Damage",
               "prefix": "",
               "postfix": "",
@@ -5241,11 +5387,11 @@
                 "class_name": "scale_function_kinetic_carbine_damage",
                 "subclass_name": "MinBonusBulletDamage_scale_function",
                 "specific_stat_scale_type": "EWeaponPower",
-                "stat_scale": 10.0
+                "stat_scale": 10
               }
             },
             "MaxBonusBulletDamage": {
-              "value": 5.0,
+              "value": 5,
               "label": "Max Damage",
               "prefix": "",
               "postfix": "",
@@ -5253,11 +5399,11 @@
                 "class_name": "scale_function_kinetic_carbine_damage",
                 "subclass_name": "MaxBonusBulletDamage_scale_function",
                 "specific_stat_scale_type": "EWeaponPower",
-                "stat_scale": 110.0
+                "stat_scale": 110
               }
             },
             "HeadshotBonus": {
-              "value": 14.0,
+              "value": 14,
               "label": "HeadShot Bonus",
               "prefix": "+",
               "postfix": "%"
@@ -5329,7 +5475,7 @@
           "descriptionRu": "Парадокс бросает снаряд, который меняет её и вражеского героя местами.\nОбмен позициями с вражеским героем.\nБарьер прочностью 200 ед. на 8 сек. Прочность растёт со спиритической мощью\n-30 сек. от перезарядки и +13 м к дальности применения\nМеняет местами всех врагов в радиусе 7 м от поражённой цели; +10% к урону от максимального здоровья",
           "properties": {
             "AbilityCooldown": {
-              "value": 95.0,
+              "value": 95,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -5431,7 +5577,7 @@
               "value": "30m"
             },
             "SwapDamage": {
-              "value": 150.0,
+              "value": 150,
               "label": "Swap Damage",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -5441,7 +5587,7 @@
               }
             },
             "MaxHealthDamage": {
-              "value": 0.0,
+              "value": 0,
               "label": "Max Health Damage",
               "postfix": "%"
             },
@@ -5458,7 +5604,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "barrier_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BarrierDuration": {
@@ -5504,7 +5650,7 @@
           "descriptionRu": "Динамо выпускает энергетический импульс, который распространяется по земле, нанося спиритический урон и подбрасывая цели.\nНаземный импульс, который подбрасывает врагов в воздух\n+1 к числу зарядов\nПри попадании: -15% от сопротивляемости пулям и -24% от скорости передвижения на 4 сек.\n+135.0 ед. к урону и +20 м к радиусу применения",
           "properties": {
             "AbilityCooldown": {
-              "value": 26.0,
+              "value": 26,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -5597,7 +5743,7 @@
               "value": "0.2"
             },
             "Damage": {
-              "value": 115.0,
+              "value": 115,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -5689,6 +5835,7 @@
         {
           "id": 2031714424,
           "key": "citadel_ability_void_sphere",
+          "movement": true,
           "slot": "signature2",
           "name": "Quantum Entanglement",
           "nameRu": "Квантовое запутывание",
@@ -5696,7 +5843,7 @@
           "descriptionRu": "Динамо телепортируется в выбранное место и его нельзя выбрать целью в течение короткого периода. При использовании восстанавливается выносливость.\n: перенести союзников поблизости с собой.\nДинамо исчезает, чтобы переместиться в пространстве\nСокращает длительность отрицательных эффектов, кроме наложенных ультами, на 50%\nВосстанавливает 1 заряд",
           "properties": {
             "AbilityCooldown": {
-              "value": 20.0,
+              "value": 20,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -5828,7 +5975,7 @@
           "descriptionRu": "Во время действия Динамо и союзники поблизости постепенно восстанавливают здоровье.\nСовершение рывков и ударов ближнего боя не прерывает это умение.\nИсцеляет героя и тех, кто его окружает\nСияние даёт +4 м/c к скорости передвижения на время действия\n-20.0 сек. от перезарядки и +1.0 сек. к длительности\nПозволяет свободно передвигаться и использовать умения. Дополнительно излечивает на 2.5% от макс. здоровья каждую секунду.",
           "properties": {
             "AbilityCooldown": {
-              "value": 48.0,
+              "value": 48,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -5978,7 +6125,7 @@
           "descriptionRu": "Динамо создаёт в своих руках сингулярность, которая наносит врагам поблизости постепенный спиритический урон, накладывает на них оглушение и притягивает их.\nДинамо притягивает и оглушает вражескую команду",
           "properties": {
             "AbilityCooldown": {
-              "value": 250.0,
+              "value": 250,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -6087,7 +6234,7 @@
               "value": "45"
             },
             "DPS": {
-              "value": 75.0,
+              "value": 75,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -6105,7 +6252,7 @@
               "value": "400"
             },
             "DPSPercentHealth": {
-              "value": 0.0,
+              "value": 0,
               "label": "Max Health as Damage",
               "postfix": "%"
             }
@@ -6133,7 +6280,7 @@
           "descriptionRu": "Кельвин бросает гранату, при взрыве которой образуется леденящее облако. Оно лечит союзников, а врагам наносит спиритический урон и замедляет их передвижение.\nНаносит врагам урон и замедляет их\n+30 ед. к урону и +30 ед. к лечению\n-10 сек. от перезарядки; эффект останавливает восстановление выносливости\n+2 м к радиусу. Увеличенный множитель спиритической мощи для урона и лечения",
           "properties": {
             "AbilityCooldown": {
-              "value": 30.0,
+              "value": 30,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -6233,7 +6380,7 @@
               }
             },
             "Damage": {
-              "value": 60.0,
+              "value": 60,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -6295,6 +6442,7 @@
         {
           "id": 1963397252,
           "key": "ability_icepath",
+          "movement": true,
           "slot": "signature2",
           "name": "Ice Path",
           "nameRu": "Ледяная дорожка",
@@ -6302,7 +6450,7 @@
           "descriptionRu": "Кельвин создаёт парящую дорожку изо льда и снега, которая ускоряет передвижение — его и союзников. При создании дорожки cопротивляемость замедлениям у героя повышается на 60%. Враги тоже могут ходить по дорожке.\nНажмите Рывок или Приседание/скольжение , чтобы направить дорожку вверх или вниз.\nСкоростное скольжение по парящей ледяной дорожке\n+2 м/c к скорости передвижения и +35% к сопротивляемости пулям на ледяной дорожке\nКельвин получает +30% и +20 ед. к спиритической мощи, находясь на ледяной дорожке",
           "properties": {
             "AbilityCooldown": {
-              "value": 50.0,
+              "value": 50,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -6517,7 +6665,7 @@
           "descriptionRu": "Кельвин стреляет перед собой лучом леденящей энергии, которая наносит урон, а также замедляет и снижает скорострельность целей пропорционально длительности их нахождения под лучом. Во время использования умения у героя снижается скорость передвижения. С помощью луча можно собирать шары с душами.\nУсиливающееся замедление\n-20.0% от скорострельности и скорости передвижения\n+20.0 ед. к урону в секунду и увеличенный множитель спиритической мощи\n-13 сек. от перезарядки; герой стреляет 2 доп. лучами в радиусе 10 м от последней поражённой цели",
           "properties": {
             "AbilityCooldown": {
-              "value": 29.0,
+              "value": 29,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -6610,7 +6758,7 @@
               "value": "8"
             },
             "DPS": {
-              "value": 45.0,
+              "value": 45,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -6696,7 +6844,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "BeamSplit_scale_function",
                 "specific_stat_scale_type": "ETechRange",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BeamHealCount": {
@@ -6723,7 +6871,7 @@
           "descriptionRu": "Кельвин замораживает воздух вокруг себя или другого героя и создаёт непробиваемый купол. Союзники в куполе получают ускоренное восстановление, а враги замедляются.\nКлючевые цели в куполе становятся неуязвимыми и замораживаются.\nСоздаёт непроницаемый лечебный купол\n+1.5 сек. к длительности\n-20% от скорострельности\nСнимает с вас и союзников отрицательные эффекты, кроме наложенных ультами\n+75 к восстановлению здоровья, увеличенный множитель спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 190.0,
+              "value": 190,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -6894,7 +7042,7 @@
           "descriptionRu": "Пелена бросает кинжал, который наносит урон и усыпляет цель. Спящие цели просыпаются вскоре после получения урона. Бросок кинжала не лишает вас невидимости и не прерывает активированные умения врагов.\nУсыпляет врага\n-10.0% от сопротивляемости пулям на 6.0 сек. после пробуждения\n+1 сек. к длительности сна.\nНакладывает 15.0 ед. эффекта «Пристального взгляда».\n-17.0 сек. от перезарядки\n-40% от скорости передвижения и рывка на 3 сек. после пробуждения.",
           "properties": {
             "AbilityCooldown": {
-              "value": 30.0,
+              "value": 30,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -6984,7 +7132,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 65.0,
+              "value": 65,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -7112,7 +7260,7 @@
           "descriptionRu": "Позволяет скрыться благодаря невидимости и повышению скорости бега. Пелена теряет невидимость, если начинает атаковать, и становится видимой для врагов, подошедших слишком близко. Использование предметов не лишает невидимости.\nИсчезновение из вида\nУмение получает 2 заряда\nРазвеивает отрицательные эффекты, кроме наложенных ультом\n+50% к краже здоровья пулями на 5 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 33.0,
+              "value": 33,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -7179,7 +7327,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "7",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -7394,7 +7542,7 @@
                 "class_name": "scale_function_ability_weapon_damage",
                 "subclass_name": "damagesf",
                 "specific_stat_scale_type": "EBaseWeaponDamageIncrease",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "ProcDamage": {
@@ -7405,7 +7553,7 @@
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "ProcDamage_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "ProcDamageStackCount": {
@@ -7442,7 +7590,7 @@
           "descriptionRu": "Пелена входит в кураж и начинает стрелять по врагам поблизости с идеальной точностью, а также наносит им дополнительный урон от пуль.\nШквал пуль по ближайшим врагам\n+10.0% к скорострельности\n+3 м/с к скорости передвижения\n+40.0% к уклонению\n-65 сек. от перезарядки",
           "properties": {
             "AbilityCooldown": {
-              "value": 165.0,
+              "value": 165,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -7607,7 +7755,7 @@
           "descriptionRu": "Бросает бочку, которая взрывается после задержки. Взрыв наносит спиритический урон, поджигает врагов и подбрасывает их.\nПреждевременно взорвать бочку можно выстрелом, атакой ближнего боя или взрывом другой бочки.\nЭффекты горения суммируются, т. е. несколько бочек нанесут больше урона.\nПри альтернативном применении Холлидей размещает бочку перед собой.\nБросок бочки, которая взрывается от выстрела\n+40 ед. к урону от взрыва\n+13.3333 ед. к урону от горения в сек.\n-5 сек. от интервала применения\nУвеличенный множитель спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 28.0,
+              "value": 28,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -7711,7 +7859,7 @@
               "postfix": "s"
             },
             "ImpactDamage": {
-              "value": 40.0,
+              "value": 40,
               "label": "Impact Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -7792,6 +7940,7 @@
         {
           "id": 2240607294,
           "key": "ability_bounce_pad",
+          "movement": true,
           "slot": "signature2",
           "name": "Bounce Pad",
           "nameRu": "Трамплин",
@@ -7938,7 +8087,7 @@
               "value": "500"
             },
             "StompDamage": {
-              "value": 60.0,
+              "value": 60,
               "label": "Stomp Damage",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -8082,7 +8231,7 @@
               }
             },
             "Damage": {
-              "value": 55.0,
+              "value": 55,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -8286,7 +8435,7 @@
               "value": "100"
             },
             "Damage": {
-              "value": 80.0,
+              "value": 80,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -8330,7 +8479,7 @@
               }
             },
             "AbilityCooldown": {
-              "value": 22.0,
+              "value": 22,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -8438,11 +8587,11 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "UppercutDamage_scale_function",
                 "specific_stat_scale_type": "ELightMeleeDamage",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "LandingDamage": {
-              "value": 75.0,
+              "value": 75,
               "label": "Area Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -8538,7 +8687,7 @@
           "descriptionRu": "Бибоп прикрепляет бомбу, которая взрывается после задержки и наносит спиритический урон находящимся рядом врагам.\nЕсли взрыв задевает или убивает героя, Бибоп получает постоянный бонус к урону от бомбы-липучки.\nПосле 60 задеваний и 7 убийств получаемые бонусы будут вдвое меньше.\nБибоп прикрепляет к врагу бомбу\nПри применении: +5 м/с к скорости передвижения и +25% к сопротивляемости отрицательным эффектам на 6 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 18.0,
+              "value": 18,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -8657,7 +8806,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 85.0,
+              "value": 85,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -8759,7 +8908,7 @@
           "descriptionRu": "Бибоп выпускает механическую руку, которая притягивает к герою первое попавшееся существо.\nУмение можно применять на союзников.\nБибоп притягивает к себе цель\n+20% к урону от оружия против жертв на 6 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 23.0,
+              "value": 23,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -8911,7 +9060,7 @@
           "descriptionRu": "Бибоп выпускает мощный поток энергии, который наносит спиритический урон и накладывает замедление.\nБибоп выпускает гигантский смертоносный луч\nБибоп излечивается на долю от урона «Гиперлучом»: на 65% от урона героям и на 20% — от урона всем остальным",
           "properties": {
             "AbilityCooldown": {
-              "value": 120.0,
+              "value": 120,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -9001,7 +9150,7 @@
               "postfix": "%"
             },
             "DPS": {
-              "value": 160.0,
+              "value": 160,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -9203,7 +9352,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 45.0,
+              "value": 45,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -9280,6 +9429,7 @@
         {
           "id": 1426567660,
           "key": "ability_nano_dash",
+          "movement": true,
           "slot": "signature2",
           "name": "Leaping Slash",
           "nameRu": "Рассекающий рывок",
@@ -9390,7 +9540,7 @@
               "postfix": "m"
             },
             "ImpactDamage": {
-              "value": 10.0,
+              "value": 10,
               "label": "Impact Damage",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -9464,6 +9614,7 @@
         {
           "id": 1009029159,
           "key": "ability_nano_catform",
+          "movement": true,
           "slot": "signature3",
           "name": "Ava",
           "nameRu": "Ава",
@@ -9618,6 +9769,7 @@
         {
           "id": 2054144742,
           "key": "ability_nano_shadow_pulse",
+          "movement": true,
           "slot": "signature4",
           "name": "Return to Shadows",
           "nameRu": "Возвращение в тени",
@@ -9725,7 +9877,7 @@
               }
             },
             "Damage": {
-              "value": 150.0,
+              "value": 150,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -9808,7 +9960,7 @@
           "descriptionRu": "Серый Коготь совершает мощный выстрел, который пронзает врагов. Удерживайте 1-е умение или , чтобы как следует прицелиться.\nЗаряд на дальний выстрел\n+54.0 ед. к урону и -2 сек. от интервала зарядов\nУвеличенный множитель урона\nОдин раз рикошетит от стены, пола или потолка",
           "properties": {
             "AbilityCooldown": {
-              "value": 17.0,
+              "value": 17,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -9907,13 +10059,13 @@
               "value": "161.417"
             },
             "Damage": {
-              "value": 80.0,
+              "value": 80,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "Damage_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "CameraHeightOffset": {
@@ -9930,6 +10082,7 @@
         {
           "id": 3452399392,
           "key": "ability_power_jump",
+          "movement": true,
           "slot": "signature2",
           "name": "Rain of Arrows",
           "nameRu": "Дождь из стрел",
@@ -9937,7 +10090,7 @@
           "descriptionRu": "Серый Коготь подпрыгивает высоко в воздух и начинает медленно парить. Находясь в воздухе, он наносит дополнительный урон от оружия и совершает мультивыстрелы.\nНажмите , чтобы уменьшить высоту прыжка.\nНажмите Подпрыгнуть/забраться , чтобы вернуться на землю.\nМультивыстрелы в высоком прыжке\nВ воздухе: +3 ед. к урону от оружия, который теперь также замедляет передвижение целей на 24% в течение 1.5 сек.\nВ воздухе: +30% к краже здоровья пулями, +30% к краже здоровья спиритизмом и +30% к уклонению от пуль",
           "properties": {
             "AbilityCooldown": {
-              "value": 25.0,
+              "value": 25,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -10242,7 +10395,7 @@
               }
             },
             "Damage": {
-              "value": 25.0,
+              "value": 25,
               "label": "Damage"
             },
             "TetherDuration": {
@@ -10321,7 +10474,7 @@
           "descriptionRu": "После подготовки в 1.5 сек. Серый Коготь выпускает призрачную сову, которая следует его командам и взрывается при столкновении, нанося урон и оглушая врагов. Удерживайте [W] , чтобы ускорить сову.\nНажмите Подпрыгнуть/забраться , чтобы взорвать сову. За каждого вражеского героя, убитого совой, навсегда даётся спиритическая мощь.\nЗапуск совы для нанесения врагам урона издалека\nПосле попадания враги, у которых остаётся менее 22% здоровья, умирают",
           "properties": {
             "AbilityCooldown": {
-              "value": 125.0,
+              "value": 125,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -10421,7 +10574,7 @@
               }
             },
             "Damage": {
-              "value": 230.0,
+              "value": 230,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -10473,7 +10626,7 @@
           "descriptionRu": "Мо и Мелкий наносят урон врагам поблизости и восстанавливают своё здоровье пропорционально ему. Если урон наносится вражескому герою, здоровья восстанавливается больше.\nНанесение урона врагам поблизости и лечение при каждом попадании\n-5.0 сек. от перезарядки\n+1 м к радиусу\nНа врагов накладывается ослабление, благодаря которому Мо и Мелкий наносят им на 15% больше урона. Эффект суммируется и действует 16 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 13.0,
+              "value": 13,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -10573,7 +10726,7 @@
               }
             },
             "Damage": {
-              "value": 45.0,
+              "value": 45,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -10630,7 +10783,7 @@
           "descriptionRu": "Мо и Мелкий зарываются в землю, благодаря чему передвигаются быстрее и получают защиту от спиритического и пулевого урона. Урон от вражеских героев уменьшает бонус к скорости.\nПри выпрыгивании Мо и Мелкий наносят целям спиритический урон, а также замедляют и подбрасывают их.\nПродвижение под землёй и появление с нанесением урона\n+45.0 ед. к урону в секунду от вращения\n+4 сек. к длительности копания и +2 м к радиусу.\n-20.0 сек. от перезарядки и +4 м/с к скорости передвижения",
           "properties": {
             "AbilityCooldown": {
-              "value": 40.0,
+              "value": 40,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -10720,7 +10873,7 @@
               "postfix": "%"
             },
             "DPS": {
-              "value": 65.0,
+              "value": 65,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -10808,7 +10961,7 @@
           "descriptionRu": "Мо и Мелкий разбрасывают песок, который обезоруживает врагов перед ними и наносит урон.\nОбезоруживание находящихся впереди врагов\n+45 ед. к урону и +5 м к радиусу\n-28% от скорости передвижения и -28% от дальности рывка целей\n+1.5 сек. к длительности и -25.0 сек. от перезарядки",
           "properties": {
             "AbilityCooldown": {
-              "value": 40.0,
+              "value": 40,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -10939,7 +11092,7 @@
           "descriptionRu": "Цель удерживается на месте, оглушается и получает урон. Если она погибает во время применения умения или в течение 3 сек. после его окончания, Мо и Мелкий получают постоянный бонус к макс. объёму здоровья.\nУдержание вражеского героя на месте и нанесение ему побоев\n+100% к краже здоровья\n-30.0 сек. от перезарядки и +50.0% к сопротивляемости пулям\n+0.7 сек. к длительности и +35.0 ед. к урону в секунду с увеличенным множителем",
           "properties": {
             "AbilityCooldown": {
-              "value": 150.0,
+              "value": 150,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -11029,7 +11182,7 @@
               "postfix": "%"
             },
             "DPS": {
-              "value": 35.0,
+              "value": 35,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -11055,7 +11208,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "BonusHealth_scale_function",
                 "specific_stat_scale_type": "ELevelUpBoons",
-                "stat_scale": 2.0
+                "stat_scale": 2
               }
             },
             "BulletResist": {
@@ -11087,7 +11240,7 @@
           "descriptionRu": "Заточка бросает кинжал, который вызывает у врага кровотечение. Каждое последующее попадание кинжалом добавляет единицу этого эффекта, а отсчёт времени его действия начинается заново. Урон от кровотечения увеличивается с каждой добавленной единицей эффекта.\nНакладывает на жертву суммирующееся кровотечение\n+2 к числу зарядов\n+12.0 ед. к урону в секунду от кровотечения с увеличенным множителем спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 16.0,
+              "value": 16,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -11185,17 +11338,17 @@
               "postfix": "%"
             },
             "ImpactDamage": {
-              "value": 0.0,
+              "value": 0,
               "label": "Impact Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "ImpactDamage_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BleedDPSPerStack": {
-              "value": 10.0,
+              "value": 10,
               "label": "Bleed DPS Per Knife",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -11230,6 +11383,7 @@
         {
           "id": 1458044103,
           "key": "citadel_ability_shiv_dash",
+          "movement": true,
           "slot": "signature2",
           "name": "Slice and Dice",
           "nameRu": "Режущий рывок",
@@ -11237,7 +11391,7 @@
           "descriptionRu": "Заточка совершает рывок вперёд, нанося урон врагам на пути. У поражённых врагов снижается сопротивляемость спиритизму. Данный эффект накапливается.\nРывок вперёд, наносящий урон всем врагам на пути\n+50 к урону при попадании\n+2 м к дальности рывка\n-4% к сопротивляемости спиритизму\n-2 сек. от перезарядки за каждое попадание по герою.",
           "properties": {
             "AbilityCooldown": {
-              "value": 16.0,
+              "value": 16,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -11353,7 +11507,7 @@
               "postfix": "m"
             },
             "ImpactDamage": {
-              "value": 75.0,
+              "value": 75,
               "label": "Impact Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -11418,7 +11572,7 @@
           "descriptionRu": "Доля урона, получаемого героем, наносится не сразу, а постепенно. Умение можно активировать, чтобы отменить получение части отложенного урона.\nОткладывает наложение части полученного урона",
           "properties": {
             "AbilityCooldown": {
-              "value": 25.0,
+              "value": 25,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -11537,6 +11691,7 @@
         {
           "id": 1835738020,
           "key": "citadel_ability_shiv_killing_blow",
+          "movement": true,
           "slot": "signature4",
           "name": "Killing Blow",
           "nameRu": "Добивающий удар",
@@ -11544,7 +11699,7 @@
           "descriptionRu": "Перемещается к герою с низким здоровьем и мгновенно убивает его\n+6 м к дальности\n+2 м/с к скорости передвижения при заполненной шкале ярости.\n+16% к доп. урону при заполненной шкале ярости\n-25 сек. от перезарядки\n+8% к порогу здоровья врага\nАктивное: Заточка делает рывок вперёд, нанося спиритический урон первому вражескому герою. Если здоровье цели ниже порогового значения, умение мгновенно убивает её.\nПри убийстве врага «Добивающим ударом» его можно применить повторно в течение 12 сек.\nПассивное: нанося врагам урон, Заточка наполняется яростью. При заполненной шкале его урон увеличивается, а другие умения получают особые свойства.",
           "properties": {
             "AbilityCooldown": {
-              "value": 145.0,
+              "value": 145,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -11735,7 +11890,7 @@
           "descriptionRu": "Плющик создаёт участок с терниями, которые наносят урон попавшимся врагам и замедляют их.\nНанесение урона врагам в указанной области и их замедление\n+2 м к радиусу и увеличенный множитель спиритической мощи для урона в секунду\nНа врагов, застрявших в терниях на 2.0 сек., накладывается обездвиживание на 1.6 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 32.0,
+              "value": 32,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -11841,7 +11996,7 @@
               "value": "2m"
             },
             "DPS": {
-              "value": 40.0,
+              "value": 40,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -11880,7 +12035,7 @@
           "descriptionRu": "Плющик соединяется лозой с союзником поблизости, что даёт бонусы, дублируемое лечение и избавляет от замедления при стрельбе.\nПри отсутствии соединения Плющик получает вдвое меньшие бонусы.\nДля соединения цель должна находиться в вашем поле зрения.\nУсиление героя и союзника поблизости\n+8% к скорострельности и +8% к краже здоровья пулями\nУмение всегда активно",
           "properties": {
             "AbilityCooldown": {
-              "value": 37.0,
+              "value": 37,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -12036,7 +12191,7 @@
           "descriptionRu": "Плющик превращается в непробиваемый камень и врезается в землю, нанося урон и оглушая врагов поблизости. Умение лечит на процент от макс. здоровья.\nПревращение в непробиваемый камень и оглушение врагов поблизости\n-25 сек. от перезарядки и увеличенный множитель спиритической мощи для урона",
           "properties": {
             "AbilityCooldown": {
-              "value": 40.0,
+              "value": 40,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -12164,7 +12319,7 @@
               }
             },
             "Damage": {
-              "value": 75.0,
+              "value": 75,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -12198,6 +12353,7 @@
         {
           "id": 1247583368,
           "key": "citadel_ability_tengu_airlift",
+          "movement": true,
           "slot": "signature4",
           "name": "Air Drop",
           "nameRu": "Поддержка с воздуха",
@@ -12205,7 +12361,7 @@
           "descriptionRu": "Плющик хватает союзника и взмывает с ним в воздух. При сбросе союзника происходит взрыв, который наносит спиритический урон. Вы и союзник наносите увеличенный урон по окончании полёта.\nПерезарядка сокращается на 30% при применении на союзников.\nПолучение урона ненадолго лишает возможности использовать умение.\nПоднятый союзник не может атаковать и наносит лишь -20% урона.\nСмерть с небес! Взлетите и сбросьте союзника на врагов.\nНа поражённых врагов накладывается замедление в 32% на 3 сек.\nПо окончании полёта: Плющик и союзник получают барьер прочностью 300 ед., которая растёт со спиритической мощью.\nНа поражённых врагов накладывается безмолвие на 3 сек.\nУвеличенный множитель для урона и барьера",
           "properties": {
             "AbilityCooldown": {
-              "value": 100.0,
+              "value": 100,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -12306,7 +12462,7 @@
               "value": "0.1"
             },
             "ExplodeDamage": {
-              "value": 115.0,
+              "value": 115,
               "label": "Explode Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -12356,7 +12512,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "AirDropBulletShield_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BulletArmorReduction": {
@@ -12424,7 +12580,7 @@
           "descriptionRu": "Дозорный бросает колбу, которая наносит врагам урон, замедляет их передвижение и уменьшает урон от их оружия.\nНанесение урона врагам поблизости и накладывание негативных эффектов\nЖертвы теряют 1 ед. выносливости\n+35 ед. к урону и -25% от урона от оружия врагов\n-7 сек. от перезарядки и +2 м к радиусу\nСнижает скорострельность целей на 30%",
           "properties": {
             "AbilityCooldown": {
-              "value": 12.0,
+              "value": 12,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -12524,7 +12680,7 @@
               }
             },
             "Damage": {
-              "value": 60.0,
+              "value": 60,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -12792,7 +12948,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "-1.0",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -12830,7 +12986,7 @@
               }
             },
             "Damage": {
-              "value": 110.0,
+              "value": 110,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -12891,7 +13047,7 @@
           "descriptionRu": "После подготовки в 2 сек. Дозорный выпускает импульсы, которые наносят урон врагам и лечат его пропорционально нанесённому урону.\nВо время использования этого умения ваша сопротивляемость пулям и спиритизму значительно увеличивается.\nПока умение активно, Дозорный невосприимчив к страху.\nИмпульсы, отнимающие здоровье у врагов\n+40.0 ед. к урону в секунду\n-40.0 сек. от перезарядки\n+4 сек. к длительности\nНеудержимость и +30% к сопротивляемостям на время применения",
           "properties": {
             "AbilityCooldown": {
-              "value": 180.0,
+              "value": 180,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -12986,7 +13142,7 @@
               "postfix": "s"
             },
             "PulseDPS": {
-              "value": 65.0,
+              "value": 65,
               "label": "DPS",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -13186,7 +13342,7 @@
               "postfix": "%"
             },
             "FullChargeDamage": {
-              "value": 145.0,
+              "value": 145,
               "label": "Full Charge Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -13236,13 +13392,14 @@
               "postfix": "%"
             },
             "UnstoppableWhileCasting": {
-              "value": 0.0
+              "value": 0
             }
           }
         },
         {
           "id": 2566573207,
           "key": "citadel_ability_flying_strike",
+          "movement": true,
           "slot": "signature2",
           "name": "Flying Slash",
           "nameRu": "Рассечение в полёте",
@@ -13250,7 +13407,7 @@
           "descriptionRu": "Герой выпускает крюк и подтягивается к врагу, нанося урон ближнего боя и замедляя его, когда окажется рядом.\nПодлёт к врагу\n+35 ед. к спиритической мощи на 6 сек.\nАльт. применение позволяет цепляться за союзников\n+8 м к дальности применения\nДаёт 1 дополнительный заряд",
           "properties": {
             "AbilityCooldown": {
-              "value": 36.0,
+              "value": 36,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -13312,7 +13469,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "5",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -13366,7 +13523,7 @@
               "postfix": "%"
             },
             "SpiritBonus": {
-              "value": 0.0,
+              "value": 0,
               "label": "Bonus Spirit"
             },
             "BuffDuration": {
@@ -13484,7 +13641,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 55.0,
+              "value": 55,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -13545,7 +13702,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_duration",
                 "subclass_name": "BuffDuration_sf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "BuffMeleeDamage": {
@@ -13563,7 +13720,7 @@
           "descriptionRu": "Ямато сливается со своей теневой душой. После трансформации, во время которой Ямато неуязвима, её умения полностью перезаряжаются и ускоряются на 60%. Ямато также получает иммунитет к отрицательным эффектам, а ещё у неё значительно увеличивается сопротивляемость пулям и спиритизму.\nЕсли Ямато убивает героя, она получает лечение, а действие умения продлевается.\nЯмато становится неуязвимой и более сильной\n+4 м/c к скорости передвижения и -30 сек. от перезарядки\n+3.0 сек. к длительности\n+30% к сопр. пулям\n+30% к сопр. спиритизму",
           "properties": {
             "AbilityCooldown": {
-              "value": 160.0,
+              "value": 160,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -13735,7 +13892,7 @@
           "descriptionRu": "Хлыст бьёт ногой по земле, нанося урон врагам перед собой. Если умение применяется в воздухе, Хлыст делает рывок вниз. После 25 метров урон нарастает медленнее.\nУдар по земле, наносящий урон врагам\nПоражённые враги подбрасываются и замедляются на 40% на 3 сек.\n+120% к урону за каждый метр до земли и увеличенный множитель",
           "properties": {
             "AbilityCooldown": {
-              "value": 18.0,
+              "value": 18,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -13838,7 +13995,7 @@
               "value": "50m"
             },
             "StompDamage": {
-              "value": 60.0,
+              "value": 60,
               "label": "Stomp Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -13906,6 +14063,7 @@
         {
           "id": 2670099061,
           "key": "citadel_ability_lash",
+          "movement": true,
           "slot": "signature2",
           "name": "Grapple",
           "nameRu": "Сцепка",
@@ -13913,7 +14071,7 @@
           "descriptionRu": "Хлыст подтягивает себя по воздуху к цели. Использование этого умения также сбрасывает ограничение на прыжки в воздухе и рывки.\nПодтягивание себя к цели с помощью хлыста\n+20 м к дальности применения и +7.0 ед. к урону от оружия на 6 сек.\n+1 к числу зарядов\nПри применении: +1 ед. выносливости и +60% к управлению в воздухе\n+4 м/с к скорости прыжка",
           "properties": {
             "AbilityCooldown": {
-              "value": 35.0,
+              "value": 35,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -14063,7 +14221,7 @@
           "descriptionRu": "Удар врагов впереди кнутом, дающий лечение в размере части нанесённого урона.\nЛечение от целей, находящихся впереди\nЗамедление передвижения на 28% на 3 сек.\n-30% от скорострельности целей\n-16.0 сек. от перезарядки\n+80.0 ед. к урону\n+25.0 к углу атаки\n+15.0% к лечению",
           "properties": {
             "AbilityCooldown": {
-              "value": 26.0,
+              "value": 26,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -14194,7 +14352,7 @@
               }
             },
             "Damage": {
-              "value": 65.0,
+              "value": 65,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -14242,7 +14400,7 @@
               "value": "0"
             },
             "AbilityCooldown": {
-              "value": 170.0,
+              "value": 170,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -14332,7 +14490,7 @@
               "postfix": "%"
             },
             "ImpactDamage": {
-              "value": 105.0,
+              "value": 105,
               "label": "Impact Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -14440,7 +14598,7 @@
           "descriptionRu": "Вязкус бросает шар, который наносит урон и оставляет лужи слизи, замедляющие наступивших в них врагов.\nВязкус наносит врагам урон и пачкает всё вокруг\n+45.0 ед. к урону и +1.5 м к радиусу\n+1 к числу отскоков, увеличенный множитель спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 26.0,
+              "value": 26,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -14545,7 +14703,7 @@
               "value": "2"
             },
             "Damage": {
-              "value": 55.0,
+              "value": 55,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -14605,7 +14763,7 @@
           "descriptionRu": "Вязкус помещает цель в куб из целебной слизи, которая защищает от урона и повышает восстановление здоровья. Во время нахождения в кубе нельзя ничего делать. В куб можно поместить себя. Нажмите Подпрыгнуть/забраться , чтобы выйти из куба раньше.\nКуб — безопасное место\nУвеличивает скорость передвижения и восстановление выносливости\n+25 ед. к восстановлению здоровья и +1 сек. к длительности\nКуб снимает все отрицательные эффекты, кроме наложенных ультами. -20.0 сек. от перезарядки",
           "properties": {
             "AbilityCooldown": {
-              "value": 42.0,
+              "value": 42,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -14782,7 +14940,7 @@
           "descriptionRu": "Создаёт кулак, который бьёт и подбрасывает всех в области действия.\nВраги получают урон ближнего боя и замедляются. Эту атаку можно парировать.\nУ вас и союзников улучшается управление в воздухе.\nМощный удар гигантским кулаком\n+1 к числу зарядов и +20 ед. к урону\n+1.5 м к радиусу и +60% к краже здоровья\n-14.0 сек. от перезарядки, удар становится тяжёлым",
           "properties": {
             "AbilityCooldown": {
-              "value": 24.0,
+              "value": 24,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -14872,7 +15030,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 20.0,
+              "value": 20,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -14888,7 +15046,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "DamageHeavyMelee_scale",
                 "specific_stat_scale_type": "EHeavyMeleeDamage",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "Radius": {
@@ -15080,13 +15238,13 @@
               }
             },
             "Damage": {
-              "value": 110.0,
+              "value": 110,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "damage_scale",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "BallOffset": {
@@ -15170,7 +15328,7 @@
           "descriptionRu": "Карман начинает стрелять снарядами, которые наносят спиритический урон и накладывают замедление на цели в радиусе попадания. За каждый снаряд, попавший во вражеского героя, Карман получает накапливаемое повышение урона.\nПрименение в воздухе заставляет героя парить.\nИспользование рывка в воздухе и «Летающего плаща» не прерывает умение.\nВоздушное скольжение и стрельба несколькими снарядами\n+4% к урону за ед. эффекта и 3 м к радиусу",
           "properties": {
             "AbilityCooldown": {
-              "value": 32.0,
+              "value": 32,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -15260,7 +15418,7 @@
               "postfix": "%"
             },
             "DamagePerProjectile": {
-              "value": 32.0,
+              "value": 32,
               "label": "Damage Per Projectile",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -15347,6 +15505,7 @@
         {
           "id": 1976701714,
           "key": "synth_plasma_flux",
+          "movement": true,
           "slot": "signature2",
           "name": "Flying Cloak",
           "nameRu": "Летающий плащ",
@@ -15354,7 +15513,7 @@
           "descriptionRu": "Карман выпускает оживший плащ, который движется вперёд и наносит урон врагам. Нажмите 2-е умение , чтобы телепортироваться к плащу.\nРазрушительный бросок плаща, к которому можно телепортироваться\n+5.0 ед. к урону от оружия на 6 сек.\n+1.6 сек. к длительности и -10 сек. от перезарядки",
           "properties": {
             "AbilityCooldown": {
-              "value": 26.0,
+              "value": 26,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -15454,7 +15613,7 @@
               }
             },
             "Damage": {
-              "value": 60.0,
+              "value": 60,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -15477,7 +15636,7 @@
               }
             },
             "WeaponDamageBonus": {
-              "value": 0.0,
+              "value": 0,
               "label": "Weapon Damage",
               "prefix": "{s:sign}"
             },
@@ -15503,7 +15662,7 @@
           "descriptionRu": "Карман прячется в своём чемодане. По окончании действия противникам поблизости наносится спиритический урон. Из чемодана можно вернуться раньше, совершив любое действие.\nКарман ненадолго прячется в чемодане, а затем наносит урон\n+1.5 сек. к длительности\n+4 м к радиусу\n-32% от скорости передвижения и скорострельности на 4.0 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 17.0,
+              "value": 17,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -15603,7 +15762,7 @@
               }
             },
             "Damage": {
-              "value": 65.0,
+              "value": 65,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -15649,7 +15808,7 @@
           "descriptionRu": "Карман наносит постепенный урон врагам поблизости.\nУрон от умения не может убить и не влияет на срабатывание предметов.\nПостепенное нанесение урона врагам поблизости\n+3 сек. к длительности и +4 м к радиусу\nПредотвращает любое лечение\n+13.0 ед. к урону в секунду с увеличенным множителем спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 170.0,
+              "value": 170,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -15749,7 +15908,7 @@
               }
             },
             "DPS": {
-              "value": 32.0,
+              "value": 32,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -15791,14 +15950,14 @@
               "value": "0"
             },
             "CurrentHealthDamage": {
-              "value": 0.0,
+              "value": 0,
               "label": "Current Health Damage",
               "postfix": "%",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "CurrentHealthDamage_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             }
           }
@@ -15920,7 +16079,7 @@
               "postfix": "%"
             },
             "DPS": {
-              "value": 8.0,
+              "value": 8,
               "label": "Health Steal Per Sec",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -15954,6 +16113,7 @@
         {
           "id": 1336069669,
           "key": "mirage_tornado",
+          "movement": true,
           "slot": "signature2",
           "name": "Dust Devil",
           "nameRu": "Пылевой дьявол",
@@ -15961,7 +16121,7 @@
           "descriptionRu": "Мираж превращается в вихрь, который движется вперёд, наносит врагам урон, замедляет их передвижение и поднимает их в воздух. Появившись из торнадо, Мираж получает уклонение от пуль.\nГерой превращается в вихрь, который поднимает врагов в воздух\n+60 ед. к урону\n-12 сек. от перезарядки\n+30% к уклонению\nПовторное применение в течение 6 сек.\nУвеличенный множитель спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 36.0,
+              "value": 36,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -16064,7 +16224,7 @@
               "value": "8m"
             },
             "Damage": {
-              "value": 65.0,
+              "value": 65,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -16280,7 +16440,7 @@
               }
             },
             "ProcDamageBase": {
-              "value": 11.0,
+              "value": 11,
               "label": "Base Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -16371,7 +16531,7 @@
           "descriptionRu": "Выберите точку на мини-карте. После короткой задержки вы телепортируетесь в указанное место. Если во время задержки вы получите урон или попадёте под действия оглушения, обездвиживания, сна или безмолвия, телепортация будет прервана.\nПосле телепортации вы получаете барьер.\n: выбрать целью лечебную область на базе.\nТелепортация к союзному или вражескому герою\n+3 м/с к скорости передвижения и +20% к скорострельности\nНельзя прервать уроном\nБарьер получает множитель спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 140.0,
+              "value": 140,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -16507,7 +16667,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "barrier_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "ImmunityDuration": {
@@ -16722,7 +16882,7 @@
           "descriptionRu": "Гадюка вводит в цель смертельный яд. Через определённое время яд срабатывает и наносит спиритический урон. Урон увеличивается в зависимости от того, сколько здоровья недостаёт цели.\nСмертельный яд игнорирует блокировку урона окаменением.\nВведение смертельного яда врагам\n-40% к получаемому лечению. Перезарядка:-12 сек.\nПули ускоряют накопление яда",
           "properties": {
             "AbilityCooldown": {
-              "value": 28.0,
+              "value": 28,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -16822,7 +16982,7 @@
               "postfix": "s"
             },
             "VenomMinDamage": {
-              "value": 20.0,
+              "value": 20,
               "label": "Minimum Venom Damage",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -16832,7 +16992,7 @@
               }
             },
             "VenomMaxDamage": {
-              "value": 140.0,
+              "value": 140,
               "label": "Max Venom Damage",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -16889,6 +17049,7 @@
         {
           "id": 1469918191,
           "key": "ability_viper_snakedash",
+          "movement": true,
           "slot": "signature3",
           "name": "Slither",
           "nameRu": "Ползание",
@@ -17008,7 +17169,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "barriersf",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BuffDuration": {
@@ -17122,7 +17283,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 50.0,
+              "value": 50,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -17131,7 +17292,7 @@
               }
             },
             "PetrifyDamage": {
-              "value": 180.0,
+              "value": 180,
               "label": "Petrify Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -17290,7 +17451,7 @@
               "postfix": "%"
             },
             "MaxDamage": {
-              "value": 120.0,
+              "value": 120,
               "label": "Max Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -17347,7 +17508,7 @@
               "postfix": "%"
             },
             "CloneDamagePercentage": {
-              "value": 50.0,
+              "value": 50,
               "label": "Assistant Damage",
               "postfix": "%",
               "scale_function": {
@@ -17355,7 +17516,7 @@
               }
             },
             "MinDamage": {
-              "value": 60.0,
+              "value": 60,
               "label": "Minimum Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -17376,6 +17537,7 @@
         {
           "id": 12456023,
           "key": "ability_magician_cloneturret",
+          "movement": true,
           "slot": "signature2",
           "name": "Spectral Assistant",
           "nameRu": "Призрачный помощник",
@@ -17473,7 +17635,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 15.0,
+              "value": 15,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -17902,7 +18064,7 @@
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "damagesf",
                 "specific_stat_scale_type": "EStatsCount",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "DebuffDuration": {
@@ -17964,6 +18126,7 @@
         {
           "id": 2398133749,
           "key": "ability_vampirebat_batblink",
+          "movement": true,
           "slot": "signature2",
           "name": "Sanguine Retreat",
           "nameRu": "Багровое отступление",
@@ -18545,7 +18708,7 @@
           "descriptionRu": "Скиталец когтями атакует врагов в конусообразной области перед собой, нанося им спиритический урон. Если враг находится на близкой дистанции, он получает дополнительный урон ближнего боя.\n-8.0 сек. от перезарядки\nУмение наносит 55% тяжёлого урона ближнего боя\nНа врагов, находящихся вблизи, накладывается безмолвие на 2 сек.",
           "properties": {
             "AbilityCooldown": {
-              "value": 16.0,
+              "value": 16,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -18664,7 +18827,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 0.0,
+              "value": 0,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -18680,11 +18843,11 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "DamageHeavyMelee_scale",
                 "specific_stat_scale_type": "EHeavyMeleeDamage",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BonusDamage": {
-              "value": 40.0,
+              "value": 40,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -18737,6 +18900,7 @@
         {
           "id": 1264175662,
           "key": "drifter_shadow_mark",
+          "movement": true,
           "slot": "signature2",
           "name": "Stalker's Mark",
           "nameRu": "Метка преследователя",
@@ -19039,7 +19203,7 @@
               "scale_function": {
                 "class_name": "scale_function_healing_spirit_scale",
                 "subclass_name": "HealOnKill_scale_function",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "InvisDuration": {
@@ -19054,7 +19218,7 @@
                   "ETechDuration",
                   "ETechPower"
                 ],
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "InvisFadeToDuration": {
@@ -19276,7 +19440,7 @@
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "BonusFireRate_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "RevealDuration": {
@@ -19382,7 +19546,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "3",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -19426,7 +19590,7 @@
                 "class_name": "scale_function_ability_weapon_damage",
                 "subclass_name": "damagesf",
                 "specific_stat_scale_type": "EBaseWeaponDamageIncrease",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "CameraTurnRateMax": {
@@ -20250,7 +20414,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "healsf",
                 "specific_stat_scale_type": "EHealingOutput",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "MissingHealthPercentHeal": {
@@ -20261,7 +20425,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "missinghealthhealsf",
                 "specific_stat_scale_type": "EHealingOutput",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "BatteryGenerationPercent": {
@@ -20272,7 +20436,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "gensf",
                 "specific_stat_scale_type": "ETechCooldown",
-                "stat_scale": -1.0
+                "stat_scale": -1
               }
             }
           }
@@ -20700,7 +20864,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "damagesf",
-                "stat_scale": 2.0
+                "stat_scale": 2
               }
             },
             "DebuffDuration": {
@@ -20795,7 +20959,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "BonusDamagePerBulletsf",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BonusFireRate": {
@@ -21029,7 +21193,7 @@
           "descriptionRu": "Пейдж даёт союзнику барьер. Во время его действия союзник наносит доп. урон от оружия.\nПри действующем барьере: +14% к скорострельности\n+100 ед. к прочности барьера и +2 сек. к длительности\nБарьер получают до 2 доп. союзников.\nУвеличенный множитель спирит. мощи для барьера",
           "properties": {
             "AbilityCooldown": {
-              "value": 28.0,
+              "value": 28,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -21091,7 +21255,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "-1.0",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -21143,7 +21307,7 @@
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "FireRate_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "PushForce": {
@@ -21461,7 +21625,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "damagesf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "GroundStickHeight": {
@@ -21638,7 +21802,7 @@
           "descriptionRu": "Швейцар бросает звонок для вызова, который наносит спиритический урон при попадании. После небольшой задержки звонок взрывается, нанося дополнительный спиритический урон, а также временно снижая точность стрельбы и скорость передвижения задетых врагов.\nС помощью выстрела можно вызвать преждевременную детонацию.\n+1 к числу зарядов\n+30 ед. к урону от попадания\n+40 ед. к урону от взрыва\n+4.5 м к радиусу\n+26 сек. ко времени действия звонка\nУвеличенный множитель",
           "properties": {
             "AbilityCooldown": {
-              "value": 18.0,
+              "value": 18,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -21906,7 +22070,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "doorway_barrier_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BarrierDuration": {
@@ -21930,7 +22094,7 @@
                   "ETechRange",
                   "ETechPower"
                 ],
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             }
           }
@@ -22058,7 +22222,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "doorman_wall_impact_damage_sf",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             }
           }
@@ -22168,7 +22332,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "damagesf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "StaminaDrain": {
@@ -22352,7 +22516,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "DamageHeavyMelee_scale",
                 "specific_stat_scale_type": "EHeavyMeleeDamage",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "TossForce": {
@@ -22441,6 +22605,7 @@
         {
           "id": 1792773251,
           "key": "ability_punkgoat_goatflip",
+          "movement": true,
           "slot": "signature2",
           "name": "Rising Ram",
           "nameRu": "Рогатый таран",
@@ -22866,7 +23031,7 @@
               "postfix": "%"
             },
             "MaxHealthMelee": {
-              "value": 70.0,
+              "value": 70,
               "label": "Melee Bonus Health",
               "scale_function": {
                 "class_name": "scale_function_single_stat",
@@ -23295,7 +23460,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_range",
                 "subclass_name": "dashrangesf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "SummonTakesDamage": {
@@ -23322,7 +23487,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "costsf",
                 "specific_stat_scale_type": "ETechCooldown",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "ResourceGenerationPercent": {
@@ -23348,7 +23513,7 @@
               "scale_function": {
                 "class_name": "scale_function_healing_spirit_scale",
                 "subclass_name": "healingsf",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BulletArmorDamageReductionPerStack": {
@@ -23907,7 +24072,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "-1.0",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -23929,7 +24094,7 @@
               "postfix": "",
               "scale_function": {
                 "specific_stat_scale_type": "ELevelUpBoons",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "WeaponPower": {
@@ -24016,7 +24181,7 @@
               "scale_function": {
                 "class_name": "scale_function_healing_spirit_scale",
                 "subclass_name": "healsf",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "CooldownRefundPercent": {
@@ -24116,7 +24281,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "healthscalingsf",
                 "specific_stat_scale_type": "ELevelUpBoons",
-                "stat_scale": 8.0
+                "stat_scale": 8
               }
             },
             "BonusSpiritDamagePercentage": {
@@ -24204,6 +24369,7 @@
         {
           "id": 725153709,
           "key": "ability_fencer_throwblade",
+          "movement": true,
           "slot": "signature1",
           "name": "Disengaging Sigil",
           "nameRu": "Высвобождающий сигил",
@@ -24534,7 +24700,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "DamageThreshold_scale_function",
                 "specific_stat_scale_type": "ELevelUpBoons",
-                "stat_scale": 4.0
+                "stat_scale": 4
               }
             },
             "SlashConeAngle": {
@@ -24625,6 +24791,7 @@
         {
           "id": 147493976,
           "key": "ability_fencer_lunge",
+          "movement": true,
           "slot": "signature3",
           "name": "Flawless Advance",
           "nameRu": "Безупречное наступление",
@@ -24809,7 +24976,7 @@
               "scale_function": {
                 "class_name": "scale_function_healing_spirit_scale",
                 "subclass_name": "HealFixedHealth_scale_function",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "MaxProcBleedDamagePercent": {
@@ -24866,6 +25033,7 @@
         {
           "id": 494112189,
           "key": "ability_fencer_ultimate",
+          "movement": true,
           "slot": "signature4",
           "name": "Itani Lo Sahn",
           "nameRu": "Itani Lo Sahn",
@@ -25015,7 +25183,7 @@
               "value": "400"
             },
             "ImpactDamage": {
-              "value": 70.0,
+              "value": 70,
               "label": "Impact Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -25025,7 +25193,7 @@
               }
             },
             "DelayedDamage": {
-              "value": 200.0,
+              "value": 200,
               "label": "Delayed Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
@@ -25137,7 +25305,7 @@
           "descriptionRu": "Дохлый Дэнни выпускает залп спиритических снарядов, которые вонзаются в землю по прямой линии. Снаряды взрываются после задержки или при обнаружении врага, нанося спиритический урон и помечая цель.\nЗаряженный выстрел в помеченного врага расходует метку, нанося доп. спиритический урон и накладывая затухающее замедление.\nУдерживайте и перетаскивайте, чтобы выбрать направление.\n-12 сек. от перезарядки\n+30 ед. к урону\n+45 ед. к урону по меченным целям\n+2 снаряда, увеличенная дальность, увеличенный множитель спирит. мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 26.0,
+              "value": 26,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -25332,6 +25500,7 @@
         {
           "id": 1904698842,
           "key": "ability_deadpack_rocketeer",
+          "movement": true,
           "slot": "signature2",
           "name": "Chimera Mk1",
           "nameRu": "Химера М1",
@@ -25438,29 +25607,29 @@
               "value": "0"
             },
             "Heat": {
-              "value": 40.0
+              "value": 40
             },
             "HeatPct": {
-              "value": 100.0
+              "value": 100
             },
             "HeatGainAirDash": {
-              "value": 4.0,
+              "value": 4,
               "label": "Air Dash Heat",
               "postfix": "%"
             },
             "HeatGainLaunch": {
-              "value": 18.0
+              "value": 18
             },
             "HeatGainRate": {
-              "value": 33.0,
+              "value": 33,
               "label": "Heat Gain",
               "postfix": "/s"
             },
             "HeatGainRateVTOL": {
-              "value": 60.0
+              "value": 60
             },
             "HeatDrainRate": {
-              "value": -3.0
+              "value": -3
             },
             "OverheatStunDelayDuration": {
               "value": 2.5
@@ -25537,7 +25706,7 @@
                 "class_name": "scale_function_healing_spirit_scale",
                 "subclass_name": "HealOnHit_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "ReduceStunOnEnemyHitPercent": {
@@ -25648,7 +25817,7 @@
               "postfix": "%"
             },
             "HeatGainRate": {
-              "value": -1.0,
+              "value": -1,
               "label": "Heat Gain",
               "postfix": "/s"
             },
@@ -25703,10 +25872,10 @@
               }
             },
             "HeatGainRateHittingEnemy": {
-              "value": -20.0
+              "value": -20
             },
             "DPS": {
-              "value": 30.0,
+              "value": 30,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -25756,7 +25925,7 @@
           "descriptionRu": "Дохлый Дэнни хватает врага и устраивает ему наглядную демонстрацию, взлетая высоко в воздух, а затем обрушиваясь на землю.\nДэнни и его жертва получают постепенный спиритический урон во время падения и спиритический урон при ударе о землю. Урон увеличивается против врагов со здоровьем ниже 50%.\n+0.5 сек. к оглушению\n+8.0 ед. к урону/м",
           "properties": {
             "AbilityCooldown": {
-              "value": 135.0,
+              "value": 135,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -25846,17 +26015,17 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 70.0,
+              "value": 70,
               "label": "Damage",
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "Damage_scale_function",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "DamagePerMeter": {
-              "value": 3.0,
+              "value": 3,
               "label": "Falling Damage",
               "postfix": " / meter",
               "scale_function": {
@@ -25867,7 +26036,7 @@
               }
             },
             "SelfDamagePercent": {
-              "value": 25.0,
+              "value": 25,
               "label": "Self Damage",
               "postfix": "%"
             },
@@ -25881,7 +26050,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_duration",
                 "subclass_name": "stundurationsf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "StunDurationSelf": {
@@ -25927,7 +26096,7 @@
           "descriptionRu": "Дрём бросает свою верную подушку, которая наносит спиритический урон и сильно отбрасывает цель.\nПри попадании сокращается перезарядка других умений героя.\n+2 м к радиусу и -35% от скорострельности врагов\n+100 ед. к урону и +1 к числу зарядов",
           "properties": {
             "AbilityCooldown": {
-              "value": 25.0,
+              "value": 25,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -26080,6 +26249,7 @@
         {
           "id": 1568845221,
           "key": "ability_familiar_attach",
+          "movement": true,
           "slot": "signature2",
           "name": "Tag Along",
           "nameRu": "Приятная компания",
@@ -26087,7 +26257,7 @@
           "descriptionRu": "Дрём прыгает к союзнику и дремлет возле него. Дрём и союзник получают мгновенное лечение, пропорциональное их недостающему здоровью, а также постепенное восстановление.\nПрыгайте между целями нажатием 2-е умение , чтобы лечить их — по разу на каждого союзника.\nДрём падает, если его оглушает ульт.\nДрём может использовать предметы, но при применении на себя эффекты будут наложены на союзника.\n35% к радиусу и длительности действия предметов, а также к эффективности барьера на время дремоты\n+15% к спиритической мощи и +35 ед. к ней же на время дремоты и на 10 сек. после её окончания\nУвеличенный множитель спиритической мощи",
           "properties": {
             "AbilityCooldown": {
-              "value": 40.0,
+              "value": 40,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -26280,7 +26450,7 @@
           "descriptionRu": "Дрём даёт помощнику задание. Помощник может собирать награды из ящиков и автоматов Sinner's Sacrifice, а также следовать за союзниками или солдатами.\nПри следовании за героем: помощник ненадолго даёт сопротивляемость спиритизму и затухающий бонус к скорости передвижения.\nПри следовании за солдатом: помощник даёт лечение, бонус к урону и сопротивляемостям, а также позволяет применить на солдата «Приятную компанию». Если поблизости нет героя, души с убитых солдат распределяются между членами команды.\nМожно применить во время действия «Приятной компании». После следования помощники отходят поспать на 15.1 сек.\n+1 помощник\n+1.5 м/с к скорости передвижения\n+1 помощник\n+15% к урону и сопротивляемости солдат\n+1 помощник\n+15% к сопротивляемости спиритизму",
           "properties": {
             "AbilityCooldown": {
-              "value": 0.0,
+              "value": 0,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -26307,7 +26477,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "AbilityCastRange_scale_function",
                 "specific_stat_scale_type": "ETechRange",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "AbilityUnitTargetLimit": {
@@ -26502,7 +26672,7 @@
           "descriptionRu": "Дрём бросает взгляд вперёд, пронизывая стены и полы. Попавшие под его взор враги замедляются, получают уменьшенную дальность рывка и не могут использовать связанные с передвижением умения.\nПо окончании подготовки они засыпают, а просыпаются с жуткой головной болью, наносящей большой спиритический урон.\n-1 ед. выносливости при пробуждении, во время сна она не восстанавливается\n+3 м к радиусу и +0.75 сек. к длительности сна\n-55 сек. от перезарядки\nСнижение получаемого урона и неудержимость во время применения",
           "properties": {
             "AbilityCooldown": {
-              "value": 200.0,
+              "value": 200,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -26551,7 +26721,7 @@
                   "EChannelDuration",
                   "ETechDuration"
                 ],
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "AbilityPostCastDuration": {
@@ -26594,7 +26764,7 @@
               "postfix": "%"
             },
             "SleepDuration": {
-              "value": 4.0,
+              "value": 4,
               "label": "Sleep Duration",
               "postfix": "s",
               "scale_function": {
@@ -26717,7 +26887,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "AbilityCastRange_scale_function",
                 "specific_stat_scale_type": "ETechRange",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "AbilityUnitTargetLimit": {
@@ -26875,6 +27045,7 @@
         {
           "id": 2717130900,
           "key": "ability_werewolf_kickflip",
+          "movement": true,
           "slot": "signature2",
           "name": "Boot Kick",
           "nameRu": "Пинок",
@@ -27074,7 +27245,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "bonusdamagesf",
-                "stat_scale": 2.0
+                "stat_scale": 2
               }
             },
             "MarkDuration": {
@@ -27084,7 +27255,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_duration",
                 "subclass_name": "markduration",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             }
           }
@@ -27356,7 +27527,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "healthsf",
                 "specific_stat_scale_type": "ELevelUpBoons",
-                "stat_scale": 15.0
+                "stat_scale": 15
               }
             },
             "Stamina": {
@@ -27376,7 +27547,7 @@
               "scale_function": {
                 "class_name": "scale_function_healing_boon_scale",
                 "subclass_name": "healsf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "BonusSprintSpeed": {
@@ -28235,7 +28406,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "-1.0",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -28279,7 +28450,7 @@
                 "class_name": "scale_function_ability_weapon_damage",
                 "subclass_name": "big_damage_sf",
                 "specific_stat_scale_type": "EBaseWeaponDamageIncrease",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "ArmorReductionPerStackNonHero": {
@@ -28303,7 +28474,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "big_slow_sf",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "SlowDuration": {
@@ -28334,7 +28505,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_range",
                 "subclass_name": "big_explosion_radius_sf",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "Detonations": {
@@ -28534,7 +28705,7 @@
           "descriptionRu": "Крысиный король облачается в кустарную броню и получает барьер, на прочность которого влияет макс. здоровье. Пока броня держится, Крысиный король с некоторой вероятностью отражает пули в атакующего.\nБарьер не получает бонусов от сопротивлений.\n-8 сек. от перезарядки\n+20% к вероятности отразить пулю\nМакс. урон за попадание: 250\n+10% от макс. здоровья в виде барьера",
           "properties": {
             "AbilityCooldown": {
-              "value": 22.0,
+              "value": 22,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -28994,7 +29165,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_duration",
                 "subclass_name": "slowduration",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "MaxStacks": {
@@ -29013,7 +29184,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_duration",
                 "subclass_name": "stackdurationsf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "BonusFireRate": {
@@ -29036,7 +29207,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_damage",
                 "subclass_name": "movedamagesf",
-                "stat_scale": 2.0
+                "stat_scale": 2
               }
             },
             "ImpactRadius": {
@@ -29133,6 +29304,7 @@
         {
           "id": 4180486641,
           "key": "ability_chessmaster_knightbuff",
+          "movement": true,
           "slot": "signature2",
           "name": "Kingside Knight",
           "nameRu": "Королевский конь",
@@ -29526,7 +29698,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_range",
                 "subclass_name": "auraradiussf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             },
             "GroundAuraLingerDuration": {
@@ -29587,7 +29759,7 @@
               "postfix": "%",
               "scale_function": {
                 "specific_stat_scale_type": "ETechArmorDamageReduction",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "BuffDuration": {
@@ -29816,7 +29988,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "checkmate",
                 "specific_stat_scale_type": "ELevelUpBoons",
-                "stat_scale": 5.0
+                "stat_scale": 5
               }
             },
             "Height": {
@@ -29862,7 +30034,7 @@
               "scale_function": {
                 "class_name": "scale_function_tech_duration",
                 "subclass_name": "slowdurationsf",
-                "stat_scale": 1.0
+                "stat_scale": 1
               }
             }
           }
@@ -30580,7 +30752,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "barriersf",
                 "specific_stat_scale_type": "ETechPower",
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             },
             "SpiritPerPickup": {
@@ -30600,7 +30772,7 @@
                   "ETechPower",
                   "EHealingOutput"
                 ],
-                "stat_scale": 0.0
+                "stat_scale": 0
               }
             }
           }
@@ -30871,7 +31043,7 @@
               }
             },
             "AbilityCooldownBetweenCharge": {
-              "value": "0",
+              "value": "-1.0",
               "label": "Charge Delay",
               "postfix": "s",
               "scale_function": {
@@ -30909,7 +31081,7 @@
               }
             },
             "DPS": {
-              "value": 23.0,
+              "value": 23,
               "label": "Damage Per Second",
               "prefix": "",
               "postfix": "",
@@ -30920,7 +31092,7 @@
               }
             },
             "BurstDamage": {
-              "value": 0.0,
+              "value": 0,
               "label": "Burst Damage"
             },
             "TickRate": {
@@ -31347,7 +31519,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "ChargeGenPctScale_scale_function",
                 "specific_stat_scale_type": "ETechCooldown",
-                "stat_scale": -1.0
+                "stat_scale": -1
               }
             },
             "SwapInDelay": {
@@ -31419,7 +31591,7 @@
           "descriptionRu": "Сестра Хэрроу открывает саквояж и демонстрирует скрытые в нём кошмары, нанося врагам перед собой постепенный спиритический урон. Враги, которые смотрят на неё, накапливают ужас и не могут использовать умения, требующие выносливости или передвижения. Когда ужас достигает максимального значения, они убегают в страхе.\nКаждая подобранная пиявка увеличивает длительность страха.\nВраги, которые смотрят в другую сторону, получают 50% урона, если на них не действует страх.\n-20% от скорости передвижения и скорострельности\n+30 урона в сек.\n+3.0 сек. к длительности\n+0.5 к множителю спиритической мощи\nПока действует умение, Сестра Хэрроу получает на 50% меньше урона",
           "properties": {
             "AbilityCooldown": {
-              "value": 200.0,
+              "value": 200,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -31684,7 +31856,7 @@
           "descriptionRu": "Буся прядёт тонкую нить, которая следует за вашим прицелом, а затем взрывается по всей длине. При взрыве противник получает спиритический урон, а Буся крадёт его спиритическую мощь и использует с увеличенной эффективностью.\nПока украденная спиритическая мощь находится у Буси, она наносит доп. спиритический урон с каждым выстрелом.\nИстощающая нить\n-12 сек. от перезарядки\n+6 сек. к длительности отриц. эффекта\n+1 заряд\nПри попадании: притягивает врагов на 7 м",
           "properties": {
             "AbilityCooldown": {
-              "value": 26.0,
+              "value": 26,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -31774,13 +31946,13 @@
               "postfix": "%"
             },
             "ProjectileLifetime": {
-              "value": 0.0
+              "value": 0
             },
             "ProjectileSpeed": {
-              "value": 2600.0
+              "value": 2600
             },
             "ProjectileTurnRate": {
-              "value": 220.0
+              "value": 220
             },
             "ProjectileSpacingThinkInterval": {
               "value": 0.05
@@ -31796,7 +31968,7 @@
               "postfix": "%"
             },
             "Damage": {
-              "value": 50.0,
+              "value": 50,
               "label": "Damage"
             },
             "ExplodeRadius": {
@@ -31840,7 +32012,7 @@
                 "class_name": "scale_function_single_stat",
                 "subclass_name": "MaxStacks_scale_function",
                 "specific_stat_scale_type": "ELevelUpBoons",
-                "stat_scale": 2.0
+                "stat_scale": 2
               }
             },
             "ProjectileTurnMaxDegrees": {
@@ -31871,6 +32043,7 @@
         {
           "id": 3122124161,
           "key": "ability_baba_bench_run",
+          "movement": true,
           "slot": "signature2",
           "name": "Granny Long Legs",
           "nameRu": "Длинноногая бабуся",
@@ -32133,7 +32306,7 @@
           "descriptionRu": "Буся заваривает чай, который накладывает волшебный эффект в области. Эффекты сменяются во время варки в случайном порядке: смягчающий барьер, безмолвие или ожог, который наносит постепенный спиритический урон и уменьшает сопротивляемость спиритизму.\nНажмите , чтобы приостановить или возобновить варку.\nБуся заваривает особый чай и метает чайник. В зависимости от отвара либо будет наложен поджог или безмолвие на врагов, либо барьер на союзников.\n+33.33% к эффективности отвара",
           "properties": {
             "AbilityCooldown": {
-              "value": 28.0,
+              "value": 28,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -32346,7 +32519,7 @@
               "postfix": "s"
             },
             "AbilityCooldown": {
-              "value": 150.0,
+              "value": 150,
               "label": "Cooldown",
               "postfix": "s",
               "scale_function": {
@@ -33577,6 +33750,10 @@
     {
       "id": 2010028405,
       "key": "upgrade_headshot_booster",
+      "disabledOnHeroes": [
+        "hero_necro",
+        "hero_deadpack"
+      ],
       "name": "Headshot Booster",
       "nameRu": "Усилитель выстрелов в голову",
       "cost": 800,
@@ -33588,7 +33765,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/headshot_booster.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 9.0,
+          "value": 9,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -34999,7 +35176,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/rusted_barrel.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 16.0,
+          "value": 16,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -35134,7 +35311,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/spirit_strike.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 8.0,
+          "value": 8,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -36066,7 +36243,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/cold_front.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 25.0,
+          "value": 25,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -36826,7 +37003,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/fleetfoot.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 16.0,
+          "value": 16,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -37239,7 +37416,7 @@
           "scale_function": {
             "class_name": "scale_function_healing_boon_scale",
             "subclass_name": "HealOnKill_scale_function",
-            "stat_scale": 3.0
+            "stat_scale": 3
           }
         }
       }
@@ -38954,7 +39131,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/restorative_locket.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 20.0,
+          "value": 20,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -39096,7 +39273,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/return_fire.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 23.0,
+          "value": 23,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -39864,7 +40041,7 @@
             "class_name": "scale_function_single_stat",
             "subclass_name": "Health_scale_function",
             "specific_stat_scale_type": "ELevelUpBoons",
-            "stat_scale": 5.0
+            "stat_scale": 5
           }
         },
         "OutOfCombatHealthRegen": {
@@ -40876,6 +41053,10 @@
     {
       "id": 1770441818,
       "key": "upgrade_headshot_booster2",
+      "disabledOnHeroes": [
+        "hero_necro",
+        "hero_deadpack"
+      ],
       "name": "Weakening Headshot",
       "nameRu": "Ослабляющий выстрел в голову",
       "cost": 1600,
@@ -40887,7 +41068,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/weakening_headshot.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 0.0,
+          "value": 0,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -41148,7 +41329,7 @@
             "class_name": "scale_function_single_stat",
             "subclass_name": "Health_scale_function",
             "specific_stat_scale_type": "ELevelUpBoons",
-            "stat_scale": 5.0
+            "stat_scale": 5
           }
         },
         "OutOfCombatHealthRegen": {
@@ -41191,7 +41372,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/alchemical_fire.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 30.0,
+          "value": 30,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -41622,7 +41803,7 @@
           "postfix": "%"
         },
         "MaxStacks": {
-          "value": 10.0,
+          "value": 10,
           "label": "Max Stacks"
         },
         "BulletResist": {
@@ -41648,7 +41829,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/blood_tribute.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 0.0,
+          "value": 0,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -41945,7 +42126,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/burst_fire.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 9.0,
+          "value": 9,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -42076,7 +42257,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/counterspell.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 23.0,
+          "value": 23,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -42361,7 +42542,7 @@
             "class_name": "scale_function_single_stat",
             "subclass_name": "Health_scale_function",
             "specific_stat_scale_type": "ELevelUpBoons",
-            "stat_scale": 4.0
+            "stat_scale": 4
           }
         },
         "BaseAttackDamagePercent": {
@@ -42411,7 +42592,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/decay.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 30.0,
+          "value": 30,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -42558,7 +42739,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/disarming_hex.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 16.0,
+          "value": 16,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -42686,7 +42867,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/debuff_remover.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 52.0,
+          "value": 52,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -43096,7 +43277,7 @@
             "class_name": "scale_function_single_stat",
             "subclass_name": "Damage_scale_function",
             "specific_stat_scale_type": "ELevelUpBoons",
-            "stat_scale": 2.0
+            "stat_scale": 2
           }
         },
         "ProcBaseAttackDamagePercentAltFire": {
@@ -43263,7 +43444,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/fury_trance.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 18.0,
+          "value": 18,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -43532,6 +43713,10 @@
     {
       "id": 4053935515,
       "key": "upgrade_headhunter",
+      "disabledOnHeroes": [
+        "hero_necro",
+        "hero_deadpack"
+      ],
       "name": "Headhunter",
       "nameRu": "Охотник за головами",
       "cost": 3200,
@@ -43642,7 +43827,7 @@
             "class_name": "scale_function_single_stat",
             "subclass_name": "Damage_scale_function",
             "specific_stat_scale_type": "ELevelUpBoons",
-            "stat_scale": 4.0
+            "stat_scale": 4
           }
         },
         "BaseAttackDamagePercent": {
@@ -43862,7 +44047,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/heroic_aura.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 22.0,
+          "value": 22,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -44314,7 +44499,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/knockdown.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 35.0,
+          "value": 35,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -44462,7 +44647,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/lifestrike.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 4.0,
+          "value": 4,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -44787,7 +44972,7 @@
             "class_name": "scale_function_single_stat",
             "subclass_name": "Health_scale_function",
             "specific_stat_scale_type": "ELevelUpBoons",
-            "stat_scale": 12.0
+            "stat_scale": 12
           }
         },
         "BarrierDuration": {
@@ -44816,7 +45001,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/metal_skin.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 24.0,
+          "value": 24,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -45097,7 +45282,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/radiant_regeneration.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 6.0,
+          "value": 6,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -45375,7 +45560,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/rescue_beam.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 60.0,
+          "value": 60,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -45530,7 +45715,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/shadow_weave.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 37.0,
+          "value": 37,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -45872,7 +46057,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/silence_glyph.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 42.0,
+          "value": 42,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -45970,7 +46155,7 @@
           "tooltip_section": "innate"
         },
         "CooldownOnMiss": {
-          "value": 30.0
+          "value": 30
         },
         "HeightOffGround": {
           "value": "1m"
@@ -45997,6 +46182,10 @@
     {
       "id": 4075861416,
       "key": "upgrade_spellslinger_headshots",
+      "disabledOnHeroes": [
+        "hero_necro",
+        "hero_deadpack"
+      ],
       "name": "Spirit Rend",
       "nameRu": "Спиритический разрыв",
       "cost": 3200,
@@ -46298,7 +46487,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/spirit_snatch.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 6.0,
+          "value": 6,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -46818,7 +47007,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/surge_of_power.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 14.0,
+          "value": 14,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -47556,7 +47745,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/veil_walker.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 15.0,
+          "value": 15,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -47727,7 +47916,7 @@
           "scale_function": {
             "class_name": "scale_function_healing_boon_scale",
             "subclass_name": "HealPercentAmount_scale_function",
-            "stat_scale": 8.0
+            "stat_scale": 8
           }
         }
       }
@@ -47746,7 +47935,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/warp_stone.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 16.0,
+          "value": 16,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -48054,7 +48243,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/arctic_blast.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 24.0,
+          "value": 24,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -48679,7 +48868,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/cheat_death.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 105.0,
+          "value": 105,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -48832,7 +49021,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/colossus.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 37.0,
+          "value": 37,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -48998,6 +49187,10 @@
     {
       "id": 3884003354,
       "key": "upgrade_banshee_slugs",
+      "disabledOnHeroes": [
+        "hero_necro",
+        "hero_deadpack"
+      ],
       "name": "Crippling Headshot",
       "nameRu": "Калечащий выстрел в голову",
       "cost": 6400,
@@ -49342,7 +49535,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/curse.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 55.0,
+          "value": 55,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -49617,7 +49810,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/diviners_kevlar.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 40.0,
+          "value": 40,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -49753,7 +49946,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/echo_shard.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 30.0,
+          "value": 30,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -50039,7 +50232,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/ethereal_shift.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 37.0,
+          "value": 37,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -50929,7 +51122,7 @@
             "class_name": "scale_function_single_stat",
             "subclass_name": "CombatBarrier_scale_function",
             "specific_stat_scale_type": "ETechPower",
-            "stat_scale": 2.0
+            "stat_scale": 2
           }
         },
         "OutOfCombatHealthRegen": {
@@ -50955,7 +51148,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/infuser.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 30.0,
+          "value": 30,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -51552,6 +51745,13 @@
     {
       "id": 493591231,
       "key": "upgrade_ultimate_burst",
+      "disabledOnHeroes": [
+        "hero_kelvin",
+        "hero_yamato",
+        "hero_mirage",
+        "hero_drifter",
+        "hero_synth"
+      ],
       "name": "Lightning Scroll",
       "nameRu": "Свиток молнии",
       "cost": 6400,
@@ -51863,7 +52063,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/magic_carpet.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 32.0,
+          "value": 32,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -52344,7 +52544,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/phantom_strike.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 35.0,
+          "value": 35,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -52720,6 +52920,9 @@
     {
       "id": 2480592370,
       "key": "upgrade_ricochet",
+      "disabledOnHeroes": [
+        "hero_deadpack"
+      ],
       "name": "Ricochet",
       "nameRu": "Рикошет",
       "cost": 6400,
@@ -52862,7 +53065,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/scourge.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 35.0,
+          "value": 35,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -53746,7 +53949,7 @@
           "scale_function": {
             "class_name": "scale_function_tech_damage",
             "subclass_name": "corpse_explosion_damage_sf",
-            "stat_scale": 0.0
+            "stat_scale": 0
           }
         },
         "ExplosionRadius": {
@@ -54132,7 +54335,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/unstoppable.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 60.0,
+          "value": 60,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -54252,7 +54455,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/vampiric_burst.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 30.0,
+          "value": 30,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -54415,7 +54618,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/spirit/vortex_web.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 42.0,
+          "value": 42,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -54854,7 +55057,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/brawl/cloak_of_opportunity.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 12.0,
+          "value": 12,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "passive",
@@ -55270,7 +55473,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/brawl/frostbite.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 10.0,
+          "value": 10,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -55877,7 +56080,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/brawl/mystical_piano.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 23.0,
+          "value": 23,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {
@@ -55973,7 +56176,7 @@
           "tooltip_section": "active"
         },
         "StunDuration": {
-          "value": 2.0,
+          "value": 2,
           "label": "Stun Duration",
           "postfix": "s",
           "scale_function": {
@@ -55985,7 +56188,7 @@
           "value": "2m"
         },
         "DazeDuration": {
-          "value": 2.0,
+          "value": 2,
           "label": "Daze Duration",
           "postfix": "s",
           "tooltip_section": "active",
@@ -56021,7 +56224,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/brawl/nullification_aura.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 18.0,
+          "value": 18,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -56318,7 +56521,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/brawl/prism_blast.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 40.0,
+          "value": 40,
           "label": "Cooldown",
           "postfix": "s",
           "tooltip_section": "active",
@@ -57076,7 +57279,7 @@
       "image": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/brawl/unstable_concoction.webp",
       "properties": {
         "AbilityCooldown": {
-          "value": 25.0,
+          "value": 25,
           "label": "Cooldown",
           "postfix": "s",
           "scale_function": {

@@ -45,7 +45,7 @@ test('resistance earns credit for health saved above the hero’s unequipped max
   assert.equal(before.health,1175);
   assert.equal(after.health,1245);
   assert.equal(result.byBudget[3200].team[0]?.name,'Bullet Resilience');
-  assert.ok(Math.abs(result.team[0].scoreExact - 18 * 70 / 1375) < 1e-10);
+  assert.ok(Math.abs(result.team[0].combatScore - 18 * 70 / 1375) < 1e-10);
   assert.equal(result.team.find(item => item.name === 'Spirit Resilience').scoreExact,0);
 });
 
@@ -127,11 +127,12 @@ test('a late purchase with higher exact benefit survives the rounded-score price
 });
 
 test('tracking a mobile opponent adds a small actionable score even below one displayed point', () => {
-  const result = analyzeMatch({own:{hero:'Mina'},enemies:[{hero:'Apollo'}],
+  const result = analyzeMatch({own:{hero:'Mina',role:'zone'},enemies:[{hero:'Apollo'}],
     candidates:['Slowing Hex','Vortex Web'],minute:25,scenarioCount:12});
   for (const name of ['Slowing Hex','Vortex Web']) {
-    const item = result.byBudget[6400].team.find(row => row.name === name);
-    assert.ok(item?.scoreExact >= .1 && item.scoreExact < 1);
+    const item = result.team.find(row => row.name === name);
+    assert.ok(item?.combatScore >= .1 && item.combatScore < 1);
+    assert.equal(result.byBudget[6400].team.includes(item), item.scoreExact >= .1);
     assert.ok(item.actions.some(action => action.type === 'threat-stopped' && action.ability === 'Flawless Advance'));
   }
 });

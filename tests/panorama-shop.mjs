@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
-import { patchShop } from '../scripts/build-panorama-mod.mjs';
+import { patchShop, stockInventory } from '../scripts/build-panorama-mod.mjs';
 
 const code = readFileSync(new URL('../mod/panorama/scripts/deadlock_counter/shop.js', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../mod/panorama/styles/deadlock_counter/shop.css', import.meta.url), 'utf8');
@@ -45,7 +45,7 @@ function runScheduled(scheduled) {
   callback();
 }
 
-function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = false, recap, initiallyOpen = !live, telemetry) {
+function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = false, recap, initiallyOpen = !live, telemetry, lite = false) {
   const shop = new Panel();
   shop.AddClass('showingFavorites');
   shop.SetHasClass('gShopOpen', initiallyOpen);
@@ -81,6 +81,10 @@ function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = f
         partialInventories:(snapshot.enemyLoadouts ?? []).filter(entry => entry?.items.length).length,
         deathHistory:{count:snapshot.deaths?.length ?? 0}}};
     };
+  }
+  if (lite) {
+    shop.DeadlockCounterData.lite = {ownOnly:true};
+    shop.DeadlockCounterEngine.liteView = () => { calls++; return phase; };
   }
   shop.DeadlockCounterDeathReport = recap && {read:() => recap.reading};
   shop.DeadlockCounterRoster = {create:() => ({read:() => { rosterReads += 1; return {...snapshot}; },
@@ -177,7 +181,7 @@ test('a late HUD gets a bounded early retry before the ordinary background inter
 
 test('pending work drops on identity changes and never renders another match or hero', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13,
-    modelYieldsFixture:6};
+    modelYieldsFixture:14};
   const {shop, root, background, scheduled, calls, input} = fixture(snapshot,
     [{name:'Prior', cost:1600, hits:[]}], undefined, false, true);
   assert.equal(background.size, 1);
@@ -203,6 +207,31 @@ test('pending work drops on identity changes and never renders another match or 
   assert.equal(input().own, 'Wraith');
   assert.equal(input().matchEpoch, 2);
   assert.deepEqual(cards(), ['Prior']);
+});
+
+test('confirmed full bags allow replacement and only an unambiguous addition establishes purchase order', () => {
+  const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], matchEpoch:1,
+    ownHudItems:Array.from({length:11}, (_, i) => 'upgrade_' + i), ownHudInventory:'known'};
+  const {background, scheduled, calls, input} = fixture(snapshot, [], undefined, false, true);
+  function refresh() {
+    runScheduled(background);
+    while (scheduled.size) runScheduled(scheduled);
+    return input().ownLoadout;
+  }
+  assert.equal(refresh().recentItem,undefined);
+  snapshot.ownHudItems.push('upgrade_11');
+  const full = refresh();
+  assert.equal(full.freeSlots,0);
+  assert.equal(full.autoReplace,true);
+  assert.equal(full.recentItem,'upgrade_11');
+  snapshot.allies = [{hero:'Bebop',items:['upgrade_decay'],inventory:'partial',ageSeconds:0}];
+  assert.equal(refresh().recentItem,'upgrade_11');
+  assert.equal(calls(),3);
+  snapshot.ownHudInventory = 'partial';
+  assert.equal(refresh().autoReplace,undefined);
+  snapshot.ownHudInventory = 'known';
+  snapshot.ownHudItems.splice(0,2,'upgrade_a','upgrade_b');
+  assert.equal(refresh().recentItem,undefined);
 });
 
 test('warm recommendations distinguish hidden own inventory from selling the last item', () => {
@@ -528,7 +557,7 @@ test('a finishing ability without a portrait leaves time to capture the attacker
 
 test('the model yields between frames and finishes the same calculation after the shop closes', () => {
   const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13,
-    modelYieldsFixture:6};
+    modelYieldsFixture:14};
   const item = {name:'Test', cost:3200, hits:[], liveScore:27};
   const {shop, root, calls, scheduled, messages} = fixture(snapshot, [item], undefined, false, true);
   const app = shop.DeadlockCounterApp;
@@ -553,9 +582,39 @@ test('the model yields between frames and finishes the same calculation after th
   assert.equal(scheduled.size, 0);
 });
 
+test('model adapter passes allied items and surfaces only substantial purchase and coverage adjustments', () => {
+  const script = readFileSync(new URL('../mod/panorama/scripts/deadlock_counter/live-adapter.js', import.meta.url), 'utf8');
+  const engine = {budgets:[6400], teamSections:() => ({})};
+  const item = {key:'upgrade_decay',name:'Decay',cost:3200};
+  const row = {...item, buyer:{reason:'Подходит.'},score:30,scoreExact:2,helpedHeroes:[],actions:[],
+    allyCoverage:{count:2,kind:'antiheal',factor:.82},prediction:{factor:1.16},walletCost:3200,replacement:'Grit'};
+  const selection = {own:'Mina', enemies:['Haze'], allies:[{hero:'Bebop',items:['upgrade_test'],inventory:'partial',ageSeconds:30}]};
+  const modelModule = {createCounterModel:() => ({*analyzeIncrementally(input) {
+    assert.deepEqual(input.allies,selection.allies);
+    return {own:input.own,byBudget:{6400:{team:[row]}},byHero:[],team:[row],threats:[{items:[]}],
+      threatSummary:{distribution:{}},deathHistory:{count:0}};
+  }})};
+  runInNewContext(script,{modelModule,$:{GetContextPanel:() => ({DeadlockCounterEngine:engine})}});
+  const data = {heroes:[],items:[item],live:{schema:2}};
+  function recommendation() {
+    const iterator = engine.beginLive(data,selection);
+    let step = iterator.next();
+    while (!step.done) step = iterator.next();
+    return step.value.phases.any.team[6400][0];
+  }
+  const first = recommendation();
+  assert.match(first.buyer.reason,/антихил.*2.*\+16%/);
+  assert.equal(first.replacement,'Grit');
+  assert.equal(first.walletCost,3200);
+  row.allyCoverage = {count:1,kind:'interrupt',factor:.8};
+  row.prediction.factor = .97;
+  assert.match(recommendation().buyer.reason,/прерывание/);
+  assert.doesNotMatch(recommendation().buyer.reason,/Модель покупок/);
+});
+
 test('a small wallet does not hide a high-tier recommendation or start an extra timer', () => {
   const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13};
-  const pricey = {name:'Pricey', cost:6400, netCost:6400, walletCost:6400, hits:[]};
+  const pricey = {name:'Pricey', cost:6400, netCost:6400, walletCost:6400, replacement:'Grit', hits:[]};
   const upgrade = {name:'Upgrade', cost:6400, netCost:2400, walletCost:2400, upgradeFrom:['Grit'], hits:[]};
   const affordable = {name:'Affordable', cost:1600, netCost:1600, walletCost:1600, hits:[]};
   const adapter = {ownedLoadout:() => ({souls:1600}), readSouls:() => 1600,
@@ -570,6 +629,11 @@ test('a small wallet does not hide a high-tier recommendation or start an extra 
   assert.equal(root.FindChildrenWithClassTraverse('DCWalletFilter').length, 0);
   assert.deepEqual(cards(), ['Pricey','Upgrade','Affordable']);
   assert.equal(root.FindChildrenWithClassTraverse('DCItemPrice')[1].text, '2 400 душ');
+  shop.DeadlockCounterData.live.catalog = {items:[{name:'Grit',nameRu:'Стойкость'}]};
+  root.FindChildrenWithClassTraverse('DCWhyButton')[0].events.onactivate();
+  const notes = root.FindChildrenWithClassTraverse('DCDescription').map(note => note.text);
+  assert.ok(notes.some(text => /Кандидат на замену.*Стойкость.*без учёта продажи.*6 400/.test(text)));
+  assert.ok(notes.some(text => /не хватает 4 800/.test(text)));
   root.FindChildrenWithClassTraverse('DCWhyButton')[1].events.onactivate();
   assert.ok(root.FindChildrenWithClassTraverse('DCDescription').some(note => /6 400.*Grit/.test(note.text)));
   root.FindChildrenWithClassTraverse('DCControlRow')[0].children[1].events.onactivate();
@@ -581,7 +645,7 @@ test('a small wallet does not hide a high-tier recommendation or start an extra 
 test('fallback makes missing live calculation explicit and leaves the score unreported', () => {
   const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1,
     minute:13, failedModelFixture:true};
-  const {shop, root, scheduled, messages} = fixture(snapshot, [{name:'Test',cost:3200,hits:[]}], undefined, false, true);
+  const {shop, root, scheduled, messages, background} = fixture(snapshot, [{name:'Test',cost:3200,hits:[]}], undefined, false, true);
   setNativeShopOpen(shop, true);
   shop.DeadlockCounterApp.open();
   while (scheduled.size) {
@@ -594,6 +658,11 @@ test('fallback makes missing live calculation explicit and leaves the score unre
   assert.match(status.text, /только состав/);
   assert.equal(status.BHasClass('DCHidden'), false);
   assert.equal(root.FindChildrenWithClassTraverse('DCScore').length,0);
+  snapshot.failedModelFixture = false;
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.ok(messages.some(message=>message.includes('"mode":"next-fight"')));
+  assert.equal(status.BHasClass('DCHidden'), true);
 });
 
 test('ordinary shop opening merges local purchases and reuses an unchanged result', () => {
@@ -1028,4 +1097,92 @@ test('only view and budget controls are shown and native navigation logs card re
   setNativeShopOpen(shop, false);
   assert.ok(messages.some(message => message.includes(' restore ') && message.includes('"result":"restored"')));
   assert.equal(mounted, false);
+});
+
+test('stock inventory resolves active icons despite shared disabled upgrades and string flags', () => {
+  const item = {m_strShopIconLarge:'shield.psd', m_iItemTier:'EModTier_3', m_eItemSlotType:'EItemSlotType_Armor'};
+  const abilities = {
+    upgrade_legacy:{...item, m_bDisabled:true},
+    upgrade_legacy2:{...item, m_bDisabled:'true'},
+    upgrade_shield:{...item, m_bDisabled:'false', m_strCSSClass:'shield'},
+    upgrade_without_css:{...item, m_strShopIconLarge:'other.psd'},
+  };
+  const entry = {key:'upgrade_shield', tier:3, category:'vitality'};
+  const stock = stockInventory(abilities, [entry]);
+  assert.deepEqual(stock.stockClasses, {upgrade_shield:'shield'});
+  assert.deepEqual(stock.stockIcons, {upgrade_shield:['shield.psd'], upgrade_without_css:['other.psd']});
+  assert.deepEqual(stock.stockSlotTypes.upgrade_without_css, [3, 'isArmor']);
+  for (const diff of [{key:'upgrade_missing'}, {key:'upgrade_legacy'}, {tier:2}, {category:'spirit'}]) {
+    assert.throws(() => stockInventory(abilities, [{...entry, ...diff}]), /Catalog item/);
+  }
+});
+
+test('partial HUD upgrades cannot duplicate consumed items or accumulate more than the real slot count', () => {
+  const snapshot = {ready:true, training:false, own:'Shiv', enemies:['Mina'], matchEpoch:8,
+    ownHudItems:['upgrade_cold_front','upgrade_extra_charge','upgrade_magic_tempo','upgrade_healbane'],
+    ownHudInventory:'partial'};
+  const {shop, background, scheduled, input} = fixture(snapshot, [], undefined, false, true);
+  shop.DeadlockCounterData.live.components = {
+    upgrade_arctic_blast:['upgrade_cold_front'], upgrade_rapid_recharge:['upgrade_extra_charge'],
+    upgrade_transcendent_cooldown:['upgrade_cooldown_reduction'], upgrade_cooldown_reduction:['upgrade_magic_tempo'],
+  };
+  function update() {
+    runScheduled(background);
+    while (scheduled.size) runScheduled(scheduled);
+    return Array.from(input().ownLoadout.items);
+  }
+  assert.equal(update().length,4);
+  snapshot.ownHudItems = ['upgrade_arctic_blast','upgrade_rapid_recharge','upgrade_transcendent_cooldown'];
+  assert.deepEqual(update(), [...snapshot.ownHudItems,'upgrade_healbane'].sort());
+  snapshot.ownHudItems.push('upgrade_cold_front');
+  assert.ok(update().includes('upgrade_cold_front'));
+  snapshot.ownHudItems = Array.from({length:11}, (_,i) => 'upgrade_fixture_' + i);
+  const merged = update();
+  assert.equal(merged.length,12);
+  assert.ok(snapshot.ownHudItems.every(key=>merged.includes(key)));
+  snapshot.ownHudItems = ['upgrade_new'];
+  snapshot.ownHudMaxItems = 2;
+  assert.deepEqual(update(),['upgrade_fixture_0','upgrade_new']);
+});
+
+test('purchase phase boundaries and stale enemy information invalidate the same progression bucket', () => {
+  const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], matchEpoch:1, minute:11,
+    enemyLoadouts:[{items:['upgrade_metal_skin'], inventory:'partial', ageSeconds:0}]};
+  const {background, scheduled, calls} = fixture(snapshot, [], undefined, false, true);
+  const refresh = (minute,age) => {
+    snapshot.minute = minute;
+    snapshot.enemyLoadouts[0].ageSeconds = age;
+    runScheduled(background);
+    while (scheduled.size) runScheduled(scheduled);
+    return calls();
+  };
+  assert.equal(refresh(11,0),1);
+  assert.equal(refresh(12,0),2);
+  assert.equal(refresh(12,30),2);
+  assert.equal(refresh(13,60),3);
+  assert.equal(refresh(13,0),4);
+  assert.equal(refresh(23,0),5);
+  assert.equal(refresh(24,0),6);
+});
+
+test('Lite stays idle through ordinary shop use and caches only requested pages', () => {
+  const snapshot = {ready:true,own:'Haze',enemies:['Mina'],minute:14,ownHudItems:[]};
+  const {shop,background,scheduled,reads,calls} = fixture(snapshot,[],null,false,false,null,false,null,true);
+  for (let i=0;i<5;i++) {
+    setNativeShopOpen(shop,true);
+    setNativeShopOpen(shop,false);
+  }
+  setNativeShopOpen(shop,true);
+  assert.equal(background.size+scheduled.size+reads()+calls(),0);
+  shop.DeadlockCounterApp.open();
+  assert.equal(calls(),1);
+  shop.DeadlockCounterApp.close();
+  shop.DeadlockCounterApp.open();
+  assert.equal(reads(),2);
+  assert.equal(calls(),1);
+  shop.DeadlockCounterApp.close();
+  snapshot.ownHudItems=['upgrade_metal_skin'];
+  shop.DeadlockCounterApp.open();
+  assert.equal(calls(),2);
+  assert.equal(background.size,0);
 });

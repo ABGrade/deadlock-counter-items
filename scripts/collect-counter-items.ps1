@@ -202,7 +202,14 @@ function Save-Batch([string]$text, $recorded) {
         if (!$json.StartsWith('{') -or !$json.EndsWith('}')) { continue }
         $row = Read-Record $json
         if (!$row) { continue }
-        $path = Join-Path $outputPath ('match-{0}-{1}.jsonl' -f $row.session, $row.match)
+        # Route each record independently, including late starts after log rotation.
+        $folder = $outputPath
+        if ($null -ne $row.variant) {
+            if ($row.variant -isnot [string] -or $row.variant -cnotin @('Full','Lite')) { continue }
+            $folder = Join-Path $outputPath $row.variant
+            if (![IO.Directory]::Exists($folder)) { $null = [IO.Directory]::CreateDirectory($folder) }
+        }
+        $path = Join-Path $folder ('match-{0}-{1}.jsonl' -f $row.session, $row.match)
         if (!$recorded.ContainsKey($path)) { $recorded[$path] = Get-RecordedSequence $path }
         if (!$batches.ContainsKey($path)) {
             $batches[$path] = @{Highest = $recorded[$path]; Lines = [Collections.Generic.List[string]]::new()}

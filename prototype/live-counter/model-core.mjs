@@ -1,8 +1,9 @@
 import { profiles, russianAliases } from '../../profiles.mjs';
-import { heroRoles } from '../../roles.mjs';
-import { buildThreats, generateScenariosIncrementally, offensiveStats } from './threats.mjs';
+import { purchaseContext, predictPurchase, featureNames } from './predict.mjs';
+import { inferRole, createBuyerFit } from './buyer.mjs';
+import { buildThreats, generateScenariosIncrementally, offensiveStats, investmentBonuses } from './threats.mjs';
 import { baseItemEffect, itemEffects, MODEL_COVERAGE, compareKeys } from './mechanics.mjs';
-import { simulateFight } from './fight.mjs';
+import { simulateFight, prepareTimeline } from './fight.mjs';
 import { cheatDeathMatchup } from './matchup.mjs';
 
 const channels = ['bullet', 'spirit', 'melee'];
@@ -26,7 +27,10 @@ export function scoreScenarios(scenarios) {
     sum + probability * importance * (candidate - baseline), 0));
 }
 
-export function createCounterModel({catalog, baseHeroes, components}) {
+export function createCounterModel({catalog, baseHeroes, components, purchases, purchaseModel}) {
+  const compatible = purchaseModel?.client === catalog.metadata.clientVersion &&
+    purchaseModel?.stats?.features?.join(',') === featureNames.join(',');
+  const buyerFit = createBuyerFit(purchases);
   function indexEntries(entries, aliases = {}) {
     const index = new Map();
     for (const entry of entries) {
@@ -107,7 +111,8 @@ export function createCounterModel({catalog, baseHeroes, components}) {
   function normalizeOwn(input, phase, minute) {
     const hero = requiredHero(input?.hero, 'own.hero');
     const [typicalDistance, typicalStyle] = profiles[hero];
-    const role = input.role ?? heroRoles[hero]?.[phase] ?? 'carry';
+    const selected = readItems(input.items, 'own.items');
+    const role = inferRole(hero, phase, selected.resolved.map(item => item.name), input.role);
     const style = input.style ?? typicalStyle;
     const distance = input.distance ?? typicalDistance;
     if (!roleNames.has(role)) throw new Error(`own.role: неизвестная роль ${role}`);
@@ -138,10 +143,18 @@ export function createCounterModel({catalog, baseHeroes, components}) {
       reloadSeconds:(Number(weapon?.reload_duration) || 2) * (weapon?.reload_single_bullets ? Number(weapon?.clip_size) || 1 : 1) +
         (weapon?.reload_single_bullets ? Number(weapon?.reload_single_bullets_initial_delay) || 0 : 0),
     };
-    const selected = readItems(input.items, 'own.items');
-    const replacement = input.replace == null ? null : readItems([input.replace], 'own.replace').resolved[0];
+    let replacement = input.replace == null ? null : readItems([input.replace], 'own.replace').resolved[0];
     if (replacement && !selected.resolved.some(item => item.key === replacement.key)) {
       throw new Error('own.replace: можно заменить только предмет из своего закупа');
+    }
+    if (!replacement && input.autoReplace === true && input.freeSlots === 0 && selected.resolved.length === 12) {
+      // Prefer low investment and high observed turnover. No assumed sale proceeds.
+      const keep = item => {
+        const sample = purchases?.heroes?.[hero]?.items?.[item.name];
+        return item.cost * (1 - .45 * (sample?.sold ?? 0) / ((sample?.count ?? 0) + 35));
+      };
+      replacement = selected.resolved.filter(item => item.cost <= 1600)
+        .sort((a,b) => keep(a)-keep(b) || compareKeys(a.key,b.key))[0];
     }
     const resistances = Object.fromEntries(channels.map(channel => [channel,
       number(input.resistances?.[channel], `own.resistances.${channel}`, {fallback: 0, min: -.95, max: .95}),
@@ -174,8 +187,43 @@ export function createCounterModel({catalog, baseHeroes, components}) {
       allyMaxHealth, allyHealth: number(input.allyHealth, 'own.allyHealth', {fallback: allyMaxHealth, max: allyMaxHealth}),
       lane: namedField(input.lane, 'own.lane'),
       items: selected.resolved.map(item => item.name),
-      itemEntries: selected.resolved, replacement,
+      itemEntries: selected.resolved, replacement, suggestedSale:!!replacement && input.replace == null,
+      recentItem: selected.resolved.find(i => i === lookup(items,input.recentItem))?.key,
     };
+  }
+
+  function normalizeAllies(values = []) {
+    if (!Array.isArray(values) || values.length > 5) throw Error('Expected up to five allies');
+    const seen = new Set();
+    const result = [];
+    for (const ally of values) {
+      const hero = lookup(heroes,ally?.hero)?.name;
+      if (!hero || seen.has(hero) || ally.inventory === 'unknown') continue;
+      const age = number(ally.ageSeconds,'ally.ageSeconds',{fallback:0});
+      if (age >= 180) continue;
+      seen.add(hero);
+      result.push({hero, freshness:Math.min(1,(180-age)/120), itemEntries:readItems(ally.items,'ally.items',true).resolved});
+    }
+    return result;
+  }
+
+  function responseKind(item) {
+    const offense = modelEffects.get(item.key)?.offense;
+    if (['interrupt','curse'].includes(offense?.kind)) return 'interrupt';
+    if (['antiheal-on-spirit','targeted-antiheal','headshot-vulnerability','spirit-burn'].includes(offense?.kind)
+        || (offense?.kind === 'contact-buildup' && offense.reduction > 0)) return 'antiheal';
+  }
+
+  function coverageFor(allies, responses) {
+    const result = {};
+    for (const kind of ['antiheal','interrupt']) {
+      if (responses.some(r => r.kind === kind)) continue;
+      const covering = allies.filter(a => a.itemEntries.some(i => responseKind(i) === kind));
+      if (!covering.length) continue;
+      const weight = covering.reduce((s,a) => s+a.freshness,0);
+      result[kind] = {kind,count:covering.length,factor:Math.max(.60,1-weight*(kind === 'antiheal' ? .13 : .07))};
+    }
+    return result;
   }
 
   function normalizeEnemies(input) {
@@ -361,7 +409,7 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     const focusSlot = namedField(input.focusSlot, 'focusSlot');
     if (focusSlot && !enemies.some(enemy => enemy.slot === focusSlot)) throw new Error('focusSlot: неизвестный слот');
     return {
-      minute, phase, own: normalizeOwn(input.own, phase, minute), enemies, focusSlot,
+      minute, phase, allies:normalizeAllies(input.allies), own: normalizeOwn(input.own, phase, minute), enemies, focusSlot,
       scenarios: normalizeScenarios(input.scenarios, enemies),
       scenarioCount: number(input.scenarioCount, 'scenarioCount', {fallback: 32, min: 4, max: 120, integer: true}),
       seed: number(input.seed, 'seed', {fallback: 6864, max: 4294967295, integer: true}),
@@ -384,10 +432,16 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     }));
   }
 
+  // Survival, HP left, pressure, allied HP, time able to act.
+  const outcomeWeights = {
+    carry:[.27,.08,.45,.03,.17], farm:[.32,.10,.39,.03,.16],
+    pick:[.31,.10,.36,.05,.18], zone:[.33,.14,.30,.09,.14],
+    frontline:[.44,.18,.16,.09,.13], initiate:[.37,.16,.17,.10,.20],
+    support:[.29,.09,.12,.34,.16],
+  };
+
   function fightOutcome(result, own, scenario, healthReference) {
-    const role = own.role;
-    const weights = role === 'support' ? [.34, .10, .14, .26, .16] :
-      role === 'frontline' || role === 'initiate' ? [.46, .18, .12, .10, .14] : [.38, .15, .30, .05, .12];
+    const weights = outcomeWeights[own.role];
     const allyMax = scenario.allyMaxHealth ?? own.allyMaxHealth;
     const duration = Math.max(.1, scenario.duration ?? scenario.events[scenario.events.length - 1]?.time ?? 1);
     const actions = Number(result.alive) * (1 - clamp01(result.actionBlockedSeconds / duration));
@@ -424,21 +478,20 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     const usesSlot = consumed.length === 0;
     const replacement = usesSlot && own.freeSlots === 0 ? own.replacement : null;
     const drop = new Set([...consumed, ...(replacement ? [replacement] : [])].map(entry => entry.key));
-    const walletCost = Math.max(0, netCost - (replacement ? own.sellCredit : 0));
+    const walletCost = Math.max(0, netCost - (replacement && !own.suggestedSale ? own.sellCredit : 0));
     const status = usesSlot && own.freeSlots === 0 && !replacement ? 'slot-blocked' :
       own.souls != null && own.souls < walletCost ? 'saving' :
-        own.souls == null || (usesSlot && own.freeSlots == null) ? 'unknown' : 'available';
+        (replacement && own.suggestedSale) || own.souls == null || (usesSlot && own.freeSlots == null) ? 'unknown' : 'available';
     return {status, netCost, walletCost, consumed: consumed.map(entry => entry.name), replacement: replacement?.name,
       usesReserve: own.souls != null && walletCost > Math.max(0, own.souls - own.reserve),
       entries: [...own.itemEntries.filter(entry => !drop.has(entry.key)), item]};
   }
 
-  function* simulateSet(scenarios, own, entries, enemyHealth, allyResponses) {
+  function* simulateSet(prepared, own, entries) {
     const effects = entries.map(item => modelEffects.get(item.key) ?? baseItemEffect(item));
     const results = [];
-    for (const scenario of scenarios) {
-      results.push(simulateFight({...scenario, allyHealth: scenario.allyHealth ?? own.allyHealth,
-        enemyHealth, allyResponses}, own, effects));
+    for (const {scenario,timeline} of prepared) {
+      results.push(simulateFight(scenario, own, effects, timeline));
       yield;
     }
     return results;
@@ -446,6 +499,10 @@ export function createCounterModel({catalog, baseHeroes, components}) {
 
   function totalOffense(entries) {
     const stats = offensiveStats(null);
+    const bonus = investmentBonuses(entries, catalog.metadata.investment);
+    stats.weaponInvestment = bonus.weapon;
+    stats.spiritInvestment = bonus.spirit;
+    stats.vitality = bonus.vitality;
     for (const item of entries) {
       for (const [stat, value] of Object.entries(offensiveStats(item))) stats[stat] += value;
     }
@@ -455,9 +512,15 @@ export function createCounterModel({catalog, baseHeroes, components}) {
 
   function outputAdjustment(entries, current, minute) {
     const changed = totalOffense(entries);
-    const ratio = (base, stat, factor = 1) => (base + changed[stat] * factor) / (base + current[stat] * factor);
-    return {bullet: ratio(100, 'weaponDamage') * ratio(100, 'fireRate'),
-      spirit: ratio(25 + minute * .6, 'spiritPower', 1.25), melee: ratio(100, 'meleeDamage')};
+    // Measure counter utility over an equal category investment. The bonus
+    // common to all alternatives is held fixed. Selling across a threshold
+    // still removes the bonus from the replacement loadout.
+    const delta = stat => Math.min(0,changed[stat]-current[stat]);
+    const ratio = (base, stat, factor = 1, bonus = 0) => (base + (changed[stat]+bonus)*factor) / (base + current[stat]*factor);
+    return {vitality:Math.min(current.vitality,changed.vitality),
+      spiritDelta:changed.spiritPower-current.spiritPower+delta('spiritInvestment'),
+      bullet: ratio(100 + current.weaponInvestment, 'weaponDamage', 1, delta('weaponInvestment')) * ratio(100, 'fireRate'),
+      spirit: ratio(25 + minute * .6 + current.spiritInvestment * 1.25, 'spiritPower', 1.25, delta('spiritInvestment')), melee: ratio(100, 'meleeDamage')};
   }
 
   function sourcesIn(scenario) {
@@ -466,16 +529,19 @@ export function createCounterModel({catalog, baseHeroes, components}) {
   }
 
   function outcomeTrace(result) {
-    const {health, maxHealth, alive, escaped, survivalStatus, protection, damageDealt, damageTaken,
+    const {health, maxHealth, alive, escaped, engagementEnd, survivalStatus, protection, damageDealt, damageTaken,
       controlSeconds, actionBlockedSeconds, healing, healingDenied, allyHealth, actions, buildup} = result;
-    return {health, maxHealth, alive, escaped, survivalStatus, protection, damageDealt, damageTaken,
+    return {health, maxHealth, alive, escaped, engagementEnd, survivalStatus, protection, damageDealt, damageTaken,
       controlSeconds, actionBlockedSeconds, healing, healingDenied, allyHealth, actions, buildup};
   }
 
-  function purchaseRow(item, mode, confidence, scoreExact) {
+  function purchaseRow(item, mode, confidence, combatScore) {
+    const buyer = mode.buyer;
+    const scoreExact = clampPoints(combatScore * buyer.factor * (mode.prediction?.factor ?? 1) * (mode.allyCoverage?.factor ?? 1));
     return {
       key:item.key, name:item.name, nameRu:item.nameRu, cost:item.cost, netCost:mode.netCost,
-      score:Math.round(scoreExact), scoreExact, walletCost:mode.walletCost, usesReserve:mode.usesReserve,
+      prediction:mode.prediction, allyCoverage:mode.allyCoverage,
+      score:Math.round(scoreExact), scoreExact, combatScore, buyer, walletCost:mode.walletCost, usesReserve:mode.usesReserve,
       status:mode.status, upgradeFrom:mode.consumed, replacement:mode.replacement, confidence,
     };
   }
@@ -510,14 +576,13 @@ export function createCounterModel({catalog, baseHeroes, components}) {
         entry.weight += probability;
         successfulActions.set(key, entry);
       }
-      const sources = sourcesIn(scenario);
+      const sources = scenario.summarySources;
       if (gain > 1e-8 && importance > 0 && probability > 0) {
         for (const source of scenario.focusSource ? [scenario.focusSource] : sources) {
           helpedHeroes.add(eventSources.get(source) ?? source);
         }
       }
-      const abilities = [...new Set(scenario.events.filter(event => event.kind === 'attack' && event.ability && !event.approximateKit)
-        .map(event => event.ability))].slice(0, 4);
+      const abilities = scenario.summaryAbilities;
       const outcome = {id: scenario.id, probability, importance, candidate, baseline: base, gain,
         points: 100 * gain * probability * importance, sources: sources.map(source => eventSources.get(source) ?? source), abilities};
       if (review) review.push({...outcome, before:baseline[index].trace, after:outcomeTrace(result)});
@@ -547,26 +612,45 @@ export function createCounterModel({catalog, baseHeroes, components}) {
       (b.positiveProbability ?? 0) - (a.positiveProbability ?? 0) || compareKeys(a.key, b.key);
   }
 
-  function* rankViews(scenarios, own, candidates, threatModel, confidence, allyResponses, review) {
+  function* rankViews(scenarios, own, candidates, threatModel, confidence, allyResponses, review, context, coverage) {
     const threats = threatModel.enemies;
     const views = [{scenarios, rows: [], enemies:threats, focusSource:undefined},
       ...threats.map(enemy => ({...forHero(scenarios, enemy.source), rows: [], enemies:[enemy], focusSource:enemy.source}))];
     if (!scenarios.length) return views;
     const enemyHealth = Object.fromEntries(threats.map(enemy => [enemy.source,
       {health: enemy.health, maxHealth: enemy.maxHealth, resistances: enemy.resistances}]));
-    const initial = yield* simulateSet(scenarios, own, own.itemEntries, enemyHealth, allyResponses);
+    for (const view of views) {
+      for (const scenario of view.scenarios) {
+        scenario.summarySources = sourcesIn(scenario);
+        scenario.summaryAbilities = [...new Set(scenario.events.filter(event => event.kind === 'attack' && event.ability && !event.approximateKit)
+          .map(event => event.ability))].slice(0, 4);
+      }
+    }
+    const prepared = scenarios.map(scenario => ({
+      scenario:{...scenario, allyHealth:scenario.allyHealth ?? own.allyHealth, enemyHealth, allyResponses},
+      timeline:prepareTimeline(scenario),
+    }));
+    const currentOffense = totalOffense(own.itemEntries);
+    const baselineBuyer = confidence === 'synthetic' ? {...own,investmentHealth:own.baseHealth * currentOffense.vitality / 100} : own;
+    const initial = yield* simulateSet(prepared, baselineBuyer, own.itemEntries);
     const baseline = initial.map((result, index) => ({
       outcome:fightOutcome(result, own, scenarios[index], result.startingMaxHealth), healthReference:result.startingMaxHealth,
       alive:result.alive, trace:review ? outcomeTrace(result) : undefined,
     }));
     yield;
+    for (const view of views) view.baseline = view.indexes?.map(index => baseline[index]) ?? baseline;
     const eventSources = new Map(threats.map(enemy => [enemy.source, enemy.hero]));
-    const currentOffense = totalOffense(own.itemEntries);
     for (const item of candidates.filter(item => !own.itemEntries.some(entry => entry.key === item.key))) {
       const mode = purchase(item, own);
-      const defense = modelEffects.get(item.key)?.defense;
+      if (context) mode.prediction = predictPurchase(purchaseModel,context,item,mode);
+      mode.allyCoverage = coverage[responseKind(item)];
+      const effect = modelEffects.get(item.key);
+      const fitFor = view => buyerFit(item, effect, threatModel.own, threatModel.minute, mode,
+        confidence === 'synthetic' || effect.defense?.kind === 'death-immunity' ? view.enemies : []);
+      const defense = effect.defense;
       if (defense?.kind === 'death-immunity') {
         for (const view of views) {
+          mode.buyer = fitFor(view);
           const matchup = cheatDeathMatchup(own, view.enemies, defense.duration);
           const row = {...purchaseRow(item, mode, 'kit-matchup', matchup.score), matchup, actions:[], scenarioImpacts:[]};
           view.rows.push(row);
@@ -576,12 +660,14 @@ export function createCounterModel({catalog, baseHeroes, components}) {
         continue;
       }
       const adjusted = {...own, outputAdjustment: outputAdjustment(mode.entries, currentOffense, threatModel.minute)};
-      const runs = yield* simulateSet(scenarios, adjusted, mode.entries, enemyHealth, allyResponses);
+      if (confidence === 'synthetic') adjusted.investmentHealth = own.baseHealth * adjusted.outputAdjustment.vitality / 100;
+      const runs = yield* simulateSet(prepared, adjusted, mode.entries);
       for (const view of views) {
         if (!view.scenarios.length) continue;
         const outcomes = review && !view.indexes ? [] : undefined;
+        mode.buyer = fitFor(view);
         const row = summarizeRuns(view.indexes?.map(index => runs[index]) ?? runs,
-          view.indexes?.map(index => baseline[index]) ?? baseline, view.scenarios, own, item, mode, eventSources, confidence, outcomes, view.focusSource);
+          view.baseline, view.scenarios, own, item, mode, eventSources, confidence, outcomes, view.focusSource);
         view.rows.push(row);
         if (outcomes) review.push({key:row.key, score:row.score, scoreExact:row.scoreExact, net:row.net, outcomes});
       }
@@ -592,7 +678,11 @@ export function createCounterModel({catalog, baseHeroes, components}) {
   }
 
   function usable(items, budget, count, currentOnly) {
-    return items.filter(item => item.netCost <= budget && item.scoreExact >= .1 && item.status !== 'slot-blocked' &&
+    // Keep an unusual answer when it prevents a meaningful share of deaths,
+    // or when it actually interrupts a named ability in these scenarios.
+    const justified = item => !item.buyer.rare || item.survivalGain >= 15 ||
+      item.actions.some(action => ['threat-stopped','escape-stopped'].includes(action.type) && action.ability);
+    return items.filter(item => justified(item) && item.netCost <= budget && item.scoreExact >= .1 && item.status !== 'slot-blocked' &&
       (!item.buildup?.required || item.buildup.activationShare > 0) && (!currentOnly || item.status === 'available')).slice(0, count);
   }
 
@@ -605,11 +695,12 @@ export function createCounterModel({catalog, baseHeroes, components}) {
   }
 
   function* analyzeIncrementally(input, {review: includeReview = false, telemetry: includeTelemetry = false,
-    teamLimit = 10} = {}) {
+    teamLimit = 10, prediction = true} = {}) {
     const snapshot = normalizeSnapshot(input);
     const {own, calibration, enemies} = snapshot;
     const availableCandidates = snapshot.candidates ?? supported;
-    const candidates = availableCandidates.filter(item => modelEffects.get(item.key));
+    const heroKey = lookup(heroes, own.hero).key;
+    const candidates = availableCandidates.filter(item => modelEffects.get(item.key) && !item.disabledOnHeroes?.includes(heroKey));
     const unsupported = availableCandidates.filter(item => !modelEffects.get(item.key)).map(item => item.name);
     const unknownOwn = own.itemEntries.filter(item => !modelEffects.get(item.key)).map(item => item.name);
     const threats = buildThreats(snapshot, catalog, baseHeroes);
@@ -625,7 +716,12 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     const confidence = snapshot.scenarios ? 'requested-scenarios' : 'synthetic';
     const responses = snapshot.encounter.allyResponses;
     const reviewRows = includeReview ? [] : undefined;
-    const [teamView, ...heroViews] = yield* rankViews(scenarios, own, candidates, threats, confidence, responses, reviewRows);
+    const context = compatible && prediction && confidence === 'synthetic' && own.itemEntries.length &&
+      snapshot.minute >= 1 && snapshot.minute <= 50 ?
+      purchaseContext(own,enemies.map(e => ({hero:e.hero,itemEntries:e.ageSeconds >= 180 ? [] :
+        e.items.map(name => lookup(items,name))})),snapshot.allies,snapshot.minute) : undefined;
+    const coverage = coverageFor(snapshot.allies,responses);
+    const [teamView, ...heroViews] = yield* rankViews(scenarios, own, candidates, threats, confidence, responses, reviewRows, context, coverage);
     const team = teamView.rows;
     const byBudget = Object.fromEntries(snapshot.budgets.map(budget => [budget, {
       team: usable(team, budget, teamLimit, false), buyNow: usable(team, budget, 10, true),
@@ -640,7 +736,7 @@ export function createCounterModel({catalog, baseHeroes, components}) {
     });
     const result = {
       version: 2, clientCatalog: catalog.metadata.clientVersion, phase: snapshot.phase, minute: snapshot.minute,
-      own: {hero: own.hero, role: own.role, style: own.style, distance: own.distance, healthEstimated: own.healthEstimated},
+      own: {hero: own.hero, role: own.role, style: threats.own.style, distance: own.distance, healthEstimated: own.healthEstimated},
       inputs: confidence, calibration, scenarioCount: scenarios.length, threats: threats.enemies,
       encounterProbability: scenarios.reduce((sum, scenario) => sum + scenario.probability, 0),
       threatSummary: threats.team, deathHistory:threats.deathHistory, assumptions: threats.assumptions,

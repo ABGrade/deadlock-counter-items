@@ -132,7 +132,7 @@
   function inventoryItems(card, evidence, diagnostic) {
     const mods = find(find(card, 'PlayerNameNWContainer'), 'PlayerModsContainer');
     const keys = new Set();
-    let slots = 0;
+    let slots = 0, vacant = 0;
     let readable = false;
     let complete = true;
     const count = field => { if (diagnostic) diagnostic[field] += 1; };
@@ -162,11 +162,13 @@
         }
         if (hasClass(panel, 'Locked') || hasClass(panel, 'isTier0')) {
           if (occupied) complete = false;
+          else vacant += 1;
           count('concealed');
           continue;
         }
         readable = true;
         if (!occupied) {
+          vacant += 1;
           count('placeholder');
           continue;
         }
@@ -203,7 +205,8 @@
       }
     }
     // Both stock groups together contain 12 item slots. A rebuilding HUD can temporarily expose fewer.
-    return slots ? {items:Array.from(keys).sort(), complete:slots === 12 && readable && complete} : null;
+    return slots ? {items:Array.from(keys).sort(), complete:slots === 12 && readable && complete,
+      maxItems:slots === 12 && readable ? 12 - vacant : 12} : null;
   }
 
   function teamCards(team) {
@@ -414,8 +417,8 @@
       let training = false;
       let minute;
       let ownHudItems;
-      let ownHudInventory;
-      let allies;
+      let ownHudInventory, ownHudMaxItems;
+      let allyHeroes = [];
       let localDead = false;
       const freshInventory = new Set();
       if (live) diagnostic.inventory = {rows:0, nonempty:0, cached:0, errors:0, slots:0, placeholder:0,
@@ -436,12 +439,24 @@
           slots.set(hero.key, occurrence);
           const cached = seenInventories.get(hero.key + ':' + occurrence);
           if (!cached) return null;
-          const ageSeconds = Math.max(0, Math.floor((Date.now() - cached.time) / 30000) * 30);
-          if (!freshInventory.has(hero.key + ':' + occurrence)) diagnostic.inventory.cached += 1;
-          return {items:cached.items, inventory:'partial', ageSeconds};
+          const elapsed = lastSecond != null && cached.second != null ?
+            lastSecond - cached.second : (Date.now() - cached.time) / 1000;
+          const ageSeconds = Math.max(0, Math.floor(elapsed / 30) * 30);
+          const fresh = freshInventory.has(hero.key + ':' + occurrence);
+          if (!fresh) diagnostic.inventory.cached += 1;
+          return {items:cached.items, inventory:fresh && cached.complete ? 'complete' : 'partial', ageSeconds};
+        });
+        const allies = allyHeroes.map(hero => {
+          const slot = 'ally:' + hero.key;
+          const cached = seenInventories.get(slot);
+          if (!cached) return {hero:hero.name, items:[], inventory:'unknown', ageSeconds:0};
+          const elapsed = lastSecond != null && cached.second != null ?
+            lastSecond - cached.second : (Date.now() - cached.time) / 1000;
+          return {hero:hero.name, items:cached.items, ageSeconds:Math.max(0, Math.floor(elapsed / 30) * 30),
+            inventory:cached.complete && freshInventory.has(slot) ? 'complete' : 'partial'};
         });
         return {own, allies, enemies, ready, training, key, reason, diagnostic, minute, enemyLoadouts, ownHudItems,
-          ownHudInventory, matchEpoch,
+          ownHudInventory, ownHudMaxItems, matchEpoch,
           deathCount, localDead, localHero, matchSecond:lastSecond};
       }
 
@@ -512,6 +527,7 @@
           if (respawn && lastComplete && (ownSide < 0 || ownSide === 1 - lastComplete.enemySide)) {
             diagnostic.phase = 'respawn';
             diagnostic.evidence = 'respawn-cache';
+            allyHeroes = lastComplete.allyHeroes;
             return snapshot('', lastComplete.own, lastComplete.enemies);
           }
           lastComplete = null;
@@ -544,12 +560,24 @@
         }
 
         const enemies = [];
-        if (live) {
-          allies = teams[1 - enemySide].cards.filter(card => card.visible !== false && !hasClass(card, 'LocalPlayer'))
-            .flatMap(card => {
-              const hero = resolveCard(card);
-              return hero && hero !== own ? [hero.name] : [];
-            }).slice(0,5);
+        if (live && !live.ownOnly) {
+          for (const card of teams[1 - enemySide].cards) {
+            if (card.visible === false || hasClass(card, 'LocalPlayer')) continue;
+            const portrait = find(card, 'HeroImageArea');
+            if (valid(portrait) && portrait.visible === false) continue;
+            const hero = resolveCard(card);
+            if (!hero || hero === (own || lastComplete?.own) || allyHeroes.includes(hero)) continue;
+            allyHeroes.push(hero);
+            try {
+              const visible = inventoryItems(card, inventoryEvidence);
+              if (visible && (visible.complete || visible.items.length)) {
+                const slot = 'ally:' + hero.key;
+                seenInventories.set(slot, {items:visible.items, complete:visible.complete, second:lastSecond, time:Date.now()});
+                freshInventory.add(slot);
+              }
+            } catch (_) { diagnostic.inventory.errors += 1; }
+            if (allyHeroes.length === 5) break;
+          }
         }
         const seen = new Set();
         const occurrences = new Map();
@@ -558,6 +586,7 @@
             const ownInventory = inventoryItems(localCard, inventoryEvidence);
             if (ownInventory && (ownInventory.complete || ownInventory.items.length)) {
               ownHudItems = ownInventory.items;
+              ownHudMaxItems = ownInventory.maxItems;
               ownHudInventory = ownInventory.complete ? 'known' : 'partial';
             }
           }
@@ -571,7 +600,7 @@
           if (!hero || (!training && seen.has(hero.name))) continue;
           enemies.push(hero);
           seen.add(hero.name);
-          if (live) {
+          if (live && !live.ownOnly) {
             const occurrence = (occurrences.get(hero.key) || 0) + 1;
             occurrences.set(hero.key, occurrence);
             const slot = hero.key + ':' + occurrence;
@@ -581,9 +610,9 @@
                 diagnostic.inventory.rows += 1;
                 if (visible.items.length) {
                   diagnostic.inventory.nonempty += 1;
-                  seenInventories.set(slot, {items:visible.items, time:Date.now()});
+                  seenInventories.set(slot, {items:visible.items, complete:visible.complete, second:lastSecond, time:Date.now()});
                   freshInventory.add(slot);
-                }
+                } else if (visible.complete) seenInventories.delete(slot);
               }
             } catch (_) { diagnostic.inventory.errors += 1; }
           }
@@ -594,12 +623,12 @@
             (!own || own === lastComplete.own) && enemySide === lastComplete.enemySide &&
             enemies.every(hero => lastComplete.enemies.includes(hero))) {
           diagnostic.evidence = 'respawn-cache';
-          allies = lastComplete.allies;
+          allyHeroes = lastComplete.allyHeroes;
           return snapshot('', lastComplete.own, lastComplete.enemies);
         }
         if (!own) return snapshot('own', null, enemies);
         if (!training && enemies.length < 6) return snapshot(enemies.length ? 'partial' : 'roster', own, enemies);
-        if (!training) lastComplete = {topBar, container, own, allies, enemies, enemySide};
+        if (!training) lastComplete = {topBar, container, own, allyHeroes, enemies, enemySide};
         return snapshot('', own, enemies);
       } catch (error) {
         // The engine can replace the HUD between calls during a level transition.

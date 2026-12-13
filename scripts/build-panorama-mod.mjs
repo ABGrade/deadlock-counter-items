@@ -16,12 +16,12 @@ function replaceOnce(text, pattern, replacement) {
   return next;
 }
 
-export function patchShop(text) {
+export function patchShop(text, lite = false) {
   if (/<scripts>|DeadlockCounterPanel/.test(text)) throw new Error('Expected the stock shop layout');
   text = replaceOnce(text, '</styles>',
     '<include src="s2r://panorama/styles/citadel_shop_mod_view.vcss" />\n\t\t' +
     `<include src="s2r://${styles}/shop.vcss" />\n\t</styles>\n\t<scripts>\n` +
-    ['data','engine','roster','stock-items','items','death-report','telemetry','shop'].map(name => `\t\t<include src="s2r://${scripts}/${name}.vjs" />`).join('\n') + '\n\t</scripts>');
+    ['data','engine','roster','stock-items','items','death-report','telemetry','shop'].filter(name => !lite || name !== 'death-report').map(name => `\t\t<include src="s2r://${scripts}/${name}.vjs" />`).join('\n') + '\n\t</scripts>');
   const nav = `\n\t\t\t\t\t\t<Panel id="DeadlockCounterNav" class="NavigationButton" onmouseactivate="DeadlockCounterOpen()" onmouseover="CitadelUIShowTextTooltip( 'Контрпредметы' )" onmouseout="CitadelUIHideTextTooltip()">\n` +
     ['Background','EdgeOverlay','Icon'].map(name => `\t\t\t\t\t\t\t<Panel class="ShopNavigationTab ShopNavigationTab${name}" />`).join('\n') + '\n\t\t\t\t\t\t</Panel>';
   text = replaceOnce(text, /(\n\s*<\/Panel>\s*)(<Panel id="ShopModListsContainer")/, `${nav}$1$2`);
@@ -29,10 +29,38 @@ export function patchShop(text) {
   return text;
 }
 
+// Disabled legacy upgrades can reuse artwork of items still on sale.
+// KV3 represents this flag as either a boolean, a number or a string.
+export function stockInventory(abilities, catalogItems) {
+  const stockClasses = {}, stockIcons = {}, stockSlotTypes = {};
+  const slotCategory = {EItemSlotType_WeaponMod:'isWeapon', EItemSlotType_Armor:'isArmor', EItemSlotType_Tech:'isTech'};
+  for (const [key, item] of Object.entries(abilities)) {
+    if (!/^upgrade_[a-z0-9_]+$/.test(key) || [true, 1, 'true', '1'].includes(item.m_bDisabled)) continue;
+    if (/^[a-z0-9_]+$/i.test(item.m_strCSSClass || '')) stockClasses[key] = item.m_strCSSClass;
+    if (!catalogItems) continue;
+    const icons = [...new Set([item.m_strAbilityImage, item.m_strShopIconLarge].filter(Boolean))];
+    if (icons.length) stockIcons[key] = icons;
+    const tier = /^EModTier_([1-5])$/.exec(item.m_iItemTier)?.[1];
+    stockSlotTypes[key] = [tier ? Number(tier) : null, slotCategory[item.m_eItemSlotType] ?? null];
+  }
+  const categories = {weapon:'isWeapon', vitality:'isArmor', spirit:'isTech'};
+  for (const {key, tier, category, disabledOnHeroes = []} of catalogItems ?? []) {
+    const actual = stockSlotTypes[key];
+    const exclusions = abilities[key]?.m_vecDisabledOnHeroes ?? [];
+    if (exclusions.length !== disabledOnHeroes.length || exclusions.some(hero => !disabledOnHeroes.includes(hero))) {
+      throw new Error('Hero exclusions changed for ' + key);
+    }
+    if (!actual || actual[0] !== tier || actual[1] !== categories[category]) {
+      throw new Error(`Catalog item ${key} is missing, disabled or changed in installed client`);
+    }
+  }
+  return {stockClasses, stockIcons:catalogItems && stockIcons, stockSlotTypes:catalogItems && stockSlotTypes};
+}
+
 async function main() {
   const {values} = parseArgs({options:{
     game:{type:'string'}, compiler:{type:'string'},
-    output:{type:'string'}, live:{type:'boolean'}, 'reference-abilities':{type:'string'},
+    output:{type:'string'}, live:{type:'boolean'}, lite:{type:'boolean'}, 'reference-abilities':{type:'string'},
     'data-dir':{type:'string'}, 'build-dir':{type:'string'},
   }});
   const game = values.game ?? process.env.DEADLOCK_DIR;
@@ -41,7 +69,7 @@ async function main() {
   const citadel = join(game, 'game', 'citadel');
   const client = readFileSync(join(citadel, 'steam.inf'), 'utf8').match(/^ClientVersion=(\d+)/m)?.[1];
   const archive = join(citadel, 'pak01_dir.vpk');
-  const build = values['build-dir'] ? resolve(values['build-dir']) : join(root, 'mod', 'build', values.live ? 'live-test' : '');
+  const build = values['build-dir'] ? resolve(values['build-dir']) : join(root, 'mod', 'build', values.live ? 'live-test' : values.lite ? 'lite' : '');
   const dist = values.output ? resolve(values.output) : join(root, 'mod', 'dist');
   const run = (args) => execFileSync(compiler, args, {encoding:'utf8', maxBuffer:40 * 1024 * 1024});
   mkdirSync(build, {recursive:true});
@@ -55,10 +83,9 @@ async function main() {
     if (JSON.stringify(abilities) !== JSON.stringify(reference)) throw new Error('Reference and installed abilities differ');
   }
   const dataDir = values['data-dir'] ? resolve(values['data-dir']) : undefined;
-  const {data, files} = await buildPanoramaData({dataDir, assetList, output:build, live:values.live, verifiedClient:abilities ? Number(client) : undefined});
+  const {data, files} = await buildPanoramaData({dataDir, assetList, output:build, live:values.live, lite:values.lite});
   const dataClient = String(data.metadata.clientVersion);
-  // Local 6860 and 6864 abilities.vdata snapshots contain identical gameplay definitions.
-  if (dataClient !== client && !(dataClient === '6860' && client === '6864')) {
+  if (dataClient !== client) {
     throw new Error(`Catalog ${data.metadata.clientVersion} and installed client ${client} differ`);
   }
   const ui = join(build, 'engine');
@@ -67,28 +94,25 @@ async function main() {
   const stock = run(['panorama','decompile','--archive',archive,`${layout}.vxml_c`]);
   const target = join(ui, `${layout}.xml`);
   mkdirSync(dirname(target), {recursive:true});
-  writeFileSync(target, patchShop(stock), 'utf8');
+  writeFileSync(target, patchShop(stock, values.lite), 'utf8');
   abilities ??= JSON.parse(run(['kv3','--archive',archive,'scripts/abilities.vdata_c']));
-  const stockClasses = Object.fromEntries(Object.entries(abilities)
-    .filter(([key, item]) => /^upgrade_[a-z0-9_]+$/.test(key) &&
-      /^[a-z0-9_]+$/i.test(item.m_strCSSClass || ''))
-    .map(([key, item]) => [key, item.m_strCSSClass]));
-  const stockIcons = values.live ? Object.fromEntries(Object.entries(abilities)
-    .filter(([key, item]) => /^upgrade_[a-z0-9_]+$/.test(key) && (item.m_strAbilityImage || item.m_strShopIconLarge))
-    .map(([key, item]) => [key, [item.m_strAbilityImage, item.m_strShopIconLarge].filter(Boolean)])) : null;
-  const slotCategory = {EItemSlotType_WeaponMod:'isWeapon', EItemSlotType_Armor:'isArmor', EItemSlotType_Tech:'isTech'};
-  const stockSlotTypes = values.live ? Object.fromEntries(Object.keys(stockClasses).flatMap(key => {
-    const item = abilities[key];
-    if (item.m_bDisabled) return [];
-    const tier = /^EModTier_([1-5])$/.exec(item.m_iItemTier)?.[1];
-    return [[key, [tier ? Number(tier) : null, slotCategory[item.m_eItemSlotType] ?? null]]];
-  })) : null;
+  for (const hero of data.live?.catalog.heroes ?? []) {
+    for (const skill of hero.abilities) {
+      const current = abilities[skill.key];
+      if (!current) throw new Error('Missing ability '+skill.key);
+      const movement = current.m_bTooltipShowAsMovementAbility === true ||
+        (current.m_AbilityBehaviorsBits ?? '').split(' | ').includes('CITADEL_ABILITY_BEHAVIOR_MOVEMENT');
+      if (!!skill.movement !== movement) throw new Error('Movement behavior changed for '+skill.key);
+    }
+  }
+  const {stockClasses, stockIcons, stockSlotTypes} = stockInventory(abilities, (data.live ?? data.lite)?.catalog.items);
   writeFileSync(join(ui, scripts, 'stock-items.js'),
     '$.GetContextPanel().DeadlockCounterStockClasses = ' + JSON.stringify(stockClasses) + ';\n' +
     (stockIcons ? '$.GetContextPanel().DeadlockCounterStockIcons = ' + JSON.stringify(stockIcons) + ';\n' : '') +
     (stockSlotTypes ? '$.GetContextPanel().DeadlockCounterStockSlotTypes = ' + JSON.stringify(stockSlotTypes) + ';\n' : '') +
     '$.GetContextPanel().DeadlockCounterClientVersion = ' + Number(client) + ';\n', 'utf8');
   for (const relative of [`${scripts}/roster.js`,`${scripts}/items.js`,`${scripts}/death-report.js`,`${scripts}/telemetry.js`,`${scripts}/shop.js`,`${styles}/shop.css`]) {
+    if (values.lite && /\/death-report\.js$/.test(relative)) continue;
     const path = join(ui, relative);
     mkdirSync(dirname(path), {recursive:true});
     copyFileSync(join(root, 'mod', relative), path);

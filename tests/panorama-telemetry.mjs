@@ -6,14 +6,15 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
+import { parseReplays } from '../prototype/live-counter/replay.mjs';
 
 const script = readFileSync(new URL('../mod/panorama/scripts/deadlock_counter/telemetry.js', import.meta.url), 'utf8');
 const marker = '[CounterItemsTelemetry] ';
 
-function exercise() {
+function exercise(lite=false) {
   const scheduled = [], lines = [];
   const shop = {IsValid:() => true, DeadlockCounterClientVersion:6890,
-    DeadlockCounterData:{metadata:{dataVersion:'fixture'}}};
+    DeadlockCounterData:{lite,metadata:{dataVersion:'fixture'}}};
   runInNewContext(script, {$:{GetContextPanel:() => shop, Msg:line => lines.push(line),
     Schedule:(delay, callback) => scheduled.push([delay,callback])}});
   const tick = delay => {
@@ -75,21 +76,32 @@ test('a same-match replay preserves calculation IDs and records the model input 
   const trace = shop.DeadlockCounterTelemetry;
   const snapshot = {own:'Mina', enemies:['Wraith','Haze'], training:false,
     ready:true, matchEpoch:1, matchSecond:100, minute:1.75, diagnostic:{phase:'live'},
+    ownLoadout:{items:Array.from({length:12},(_,i) => 'upgrade_' + i),inventory:'known',recentItem:'upgrade_9',freeSlots:0,autoReplace:true},
+    allies:[{hero:'Bebop',items:['upgrade_decay'],inventory:'partial',ageSeconds:30}],
     enemyLoadouts:[{items:['upgrade_test'],inventory:'partial',ageSeconds:21}, null],
     deaths:[{id:1,ageSeconds:60},{id:2,ageSeconds:30}]};
   trace.observe(snapshot,'hud');
   assert.equal(trace.calculated(snapshot,{}),1);
   trace.observe({...snapshot, ready:false, diagnostic:{phase:'spectator'}},'hud');
+  snapshot.allies[0].ageSeconds = 90;
   trace.observe(snapshot,'shop');
   assert.equal(trace.calculated(snapshot,{}),2);
   while (pending.length) pending.shift()();
   const records = lines.map(line => JSON.parse(line.slice(marker.length)));
-  assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.build),['0.5.3-test']);
+  assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.build),['0.7.0-test']);
   assert.equal(records.some(row => row.event === 'match_end'),false);
   const calculation = records.find(row => row.event === 'calculation');
   assert.equal(calculation.minute,1.75);
   assert.deepEqual(calculation.enemyInventoryAges,[21,null]);
   assert.deepEqual(calculation.deathAges,[60,30]);
+  assert.equal(records.filter(row => row.event === 'lineup').length,1);
+  assert.equal(records.filter(row => row.slot === 'ally:1').length,1);
+  const [first, second] = parseReplays(lines.join('\n'))[0].frames;
+  assert.equal(first.input.allies[0].ageSeconds,30);
+  assert.deepEqual(second.input.allies,snapshot.allies);
+  assert.equal(second.input.own.autoReplace,true);
+  assert.equal(second.input.own.freeSlots,0);
+  assert.equal(second.input.own.recentItem,'upgrade_9');
 });
 
 test('the Windows recorder writes Panorama events into one JSONL per match', {skip:process.platform !== 'win32'}, () => {
@@ -97,7 +109,9 @@ test('the Windows recorder writes Panorama events into one JSONL per match', {sk
   const folder = mkdtempSync(join(tmpdir(),'counter-telemetry-'));
   try {
     const log = join(folder,'console.log');
-    const output = join(folder,'Counter-Items-Matches');
+    const output = join(folder,'Counter-Items-Matches','Full');
+    const liteRows = records.map(row=>({...row,variant:'Lite'}));
+    lines.push(...liteRows.map(row=>marker+JSON.stringify(row)));
     writeFileSync(log, lines.map(line => '12/01 19:25:00 [PanoramaScript] ' + line + '\r\n').join(''));
     const recorder = join(folder,'collect-counter-items.ps1');
     copyFileSync(fileURLToPath(new URL('../scripts/collect-counter-items.ps1',import.meta.url)),recorder);
@@ -107,8 +121,18 @@ test('the Windows recorder writes Panorama events into one JSONL per match', {sk
     files.forEach((file,index) => {
       const read = readFileSync(join(output,file),'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
       assert.deepEqual(read,records.filter(row => row.match === index + 1));
+      const other = readFileSync(join(output,'..','Lite',file),'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line));
+      assert.deepEqual(other,liteRows.filter(row=>row.match===index+1));
     });
   } finally {
     rmSync(folder,{recursive:true});
   }
+});
+
+test('Lite labels every event, including display events after a late collector start',()=>{
+  const {records}=exercise(true);
+  assert.ok(records.every(row=>row.variant==='Lite'));
+  assert.ok(records.some(row=>row.event==='display'));
+  assert.equal(records.find(row=>row.event==='calculation').mode,'lite');
+  assert.equal(records[0].build,'Lite-6913');
 });

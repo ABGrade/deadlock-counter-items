@@ -3,6 +3,7 @@ import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:f
 import { basename, dirname, join, resolve } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { performance } from 'node:perf_hooks';
+import { analyzeMatch } from '../prototype/live-counter/model.mjs';
 import { buildPanoramaData } from '../scripts/build-panorama-data.mjs';
 import { recommend, recommendForHero, teamShortlist } from '../counters.mjs';
 
@@ -98,6 +99,25 @@ try {
   assert.deepEqual(Object.keys(engine.calculate(data, cases[1], ['any']).phases), ['any']);
   assert.throws(() => engine.calculate({schema:2}, cases[1]), /Incompatible Deadlock Counter data/);
 
+  const {files:liteFiles} = await buildPanoramaData({lite:true,output:join(temporary,'lite')});
+  const lite = runBundle(...await Promise.all(Object.values(liteFiles).map(file=>readFile(file,'utf8'))),true);
+  const lightData = lite.DeadlockCounterData;
+  const lightEngine = lite.DeadlockCounterEngine;
+  assert.equal(lightData.live,undefined);
+  assert.equal(lightEngine.beginLive,undefined);
+  assert.ok(lightData.lite.ownOnly);
+  const setupLite = {own:'Drifter',enemies:['Haze','Mina','Lash','Bebop','Vindicta','Abrams'],minute:21};
+  const page = (view,limit=6400) => lightEngine.liteView(lightData,setupLite,view,limit);
+  const listed = () => Object.values(page('team').sections[6400]).flat();
+  const first = listed()[0];
+  assert.ok(first);
+  setupLite.ownHudItems=[first.key];
+  assert.ok(!listed().some(i=>i.key===first.key));
+  const heroPage=page('heroes',3200);
+  assert.deepEqual(Object.keys(heroPage.byHero[3200]),setupLite.enemies);
+  assert.ok(Object.values(heroPage.byHero[3200]).flat().every(i=>i.cost<=3200 && i.key!==first.key));
+  assert.equal(heroPage.sections,undefined);
+
   const {files:liveFiles} = await buildPanoramaData({live:true,output:join(temporary,'live')});
   const [liveEngine, liveData] = await Promise.all(Object.values(liveFiles).map(file=>readFile(file,'utf8')));
   const live = runBundle(liveEngine,liveData,true);
@@ -130,8 +150,13 @@ try {
     assert.ok(evaluated(observed,'upgrade_tech_purge') > evaluated(gun,'upgrade_tech_purge'));
   }
   assert.ok(gun.phases.any.team[6400].some(item=>Number.isFinite(item.liveScore)));
-  assert.ok(gun.phases.any.sections[6400].hybrid.some(item => item.name === 'Crippling Headshot'));
-  assert.ok(!gun.phases.any.team[6400].some(item => item.name === 'Crippling Headshot'));
+  const reference = analyzeMatch({own:{hero:'Mina'},minute:25,scenarioCount:12,
+    enemies:[{hero:'Wraith',items:['Glass Cannon','Lucky Shot'],inventory:'partial'}]}, {teamLimit:Infinity});
+  const referenceHybrid = engine.teamSections(reference.byBudget[6400].team).hybrid;
+  assert.ok(referenceHybrid.length);
+  assert.deepEqual(sectionNames(gun.phases.any.sections[6400].hybrid), sectionNames(referenceHybrid));
+  for (const row of reference.team) assert.equal(evaluated(gun,row.key),Math.round(row.scoreExact*1000)/1000,row.name);
+  assert.ok(gun.phases.any.team[6400].every(item => item.buyer.reason.includes('Керри')));
   for (const budget of live.DeadlockCounterEngine.budgets) {
     const {best, defense, hybrid} = gun.phases.any.sections[budget];
     assert.equal(comparable(best), comparable(gun.phases.any.team[budget].slice(0, 2)));
@@ -156,13 +181,23 @@ try {
   assert.equal(cheaper.liveScore,gun.phases.any.team[6400].find(row=>row.key===cheaper.key).liveScore);
   assert.ok(gun.phases.any.team[6400].every(item => evaluated(gun,item.key) > 0));
   const lead = gun.phases.any.team[6400][0];
-  assert.ok(lead.liveScore > 60 && lead.liveScore < 80);
+  assert.ok(lead.liveScore === Math.round(105 * evaluated(gun,lead.key) / (evaluated(gun,lead.key) + 5)));
   const shop = live.DeadlockCounterEngine.beginLive(live.DeadlockCounterData, {
-    own:'Wraith', enemies:['Haze'], minute:25, ownLoadout:{items:['Extra Health'], souls:3200},
+    own:'Abrams', enemies:['Haze'], minute:25, ownLoadout:{items:['Extra Health'], souls:3200},
   });
   let shopStep = shop.next();
   while (!shopStep.done) shopStep = shop.next();
   const phase = shopStep.value.phases.any;
+  const setup = {hero:'Mina',items:['Extra Spirit','Extra Health'],recentItem:'Extra Spirit'};
+  const allies = [{hero:'Haze',items:['Healbane']},{hero:'Bebop',items:['Decay']}];
+  const checkJob = live.DeadlockCounterEngine.beginLive(live.DeadlockCounterData,{
+    own:setup.hero,ownLoadout:setup,minute:18,enemies:['Abrams'],allies,recordTelemetry:true,
+  });
+  let checkStep;
+  do { checkStep=checkJob.next(); } while(!checkStep.done);
+  const local = analyzeMatch({minute:18,own:setup,allies,enemies:[{hero:'Abrams'}],scenarioCount:12},{telemetry:true});
+  assert.ok(local.team.some(i=>i.prediction && i.allyCoverage));
+  assert.equal(JSON.stringify(checkStep.value.telemetry),JSON.stringify(local.telemetry));
   const upgrade = phase.team[6400].find(item => item.name === 'Colossus');
   assert.equal(upgrade?.netCost, 5600);
   assert.equal(upgrade.cost, 6400);

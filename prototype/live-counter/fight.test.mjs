@@ -430,3 +430,77 @@ test('already-applied ally antiheal leaves only the marginal healing reduction',
   assert.equal(simulateFight({events, enemyHealth, allyResponses}, own, [effect('Healbane')]).healingDenied, base.healingDenied);
   assert.equal(simulateFight({events: [events[1]], enemyHealth, allyResponses}, own).healingDenied, base.healingDenied);
 });
+
+test('Close Quarters and high-health bonuses depend on the buyer at the time of each hit', () => {
+  const events = [shot(0,{damage:100}), shot(.1,{damage:100,distance:16}),
+    shot(.2,{damage:100,channel:'spirit',delivery:'spirit',spiritScaling:1}),
+    attack(.5,{damage:300}), shot(1,{damage:100}),
+    shot(1.1,{damage:100,channel:'spirit',delivery:'spirit',spiritScaling:1})];
+  const run = name => simulateFight({events},own,[effect(name)]).damageDealt;
+  assert.equal(run('Close Quarters'),540);
+  assert.equal(run("Enchanter's Emblem"),515);
+  assert.ok(Math.abs(run('Battle Vest') - (200 * 1.22 * 1.07 + 300)) < 1e-8);
+});
+
+test('Juggernaut slows only subsequent shots from attackers who hit the buyer', () => {
+  const bullet = {channel:'bullet',delivery:'gun'};
+  const events = [attack(0,bullet),attack(1,{...bullet,source:'enemy:2',target:'ally'}),
+    attack(2,{...bullet,target:'ally'}),attack(3,{...bullet,abilityDamage:true}),attack(5,bullet)];
+  const result = simulateFight({events},own,[effect('Juggernaut')]);
+  assert.deepEqual(result.actions.filter(a=>a.type==='fire-rate-slowed').map(a=>[a.time,a.amount]),[[2,40]]);
+});
+
+test('Disarming Hex also lowers the affected enemy’s bullet resistance for its duration', () => {
+  const events = [attack(.1,{distance:10,channel:'bullet',delivery:'gun'}),shot(1,{damage:100}),
+    shot(2,{damage:100,targetSource:'enemy:2'}),shot(6,{damage:100})];
+  const result = simulateFight({events},own,[effect('Disarming Hex')]);
+  assert.ok(Math.abs(result.damageDealt - 313)<1e-8);
+});
+
+test('Unstoppable prevents disarm but does not grant blanket immunity to damage or suppression', () => {
+  const events = [attack(1,{control:2,controlType:'disarm',cueLead:.6}),shot(1.5),
+    attack(2,{control:1,controlType:'suppression'}),shot(2.5)];
+  const result = simulateFight({events,duration:4},own,[effect('Unstoppable')]);
+  assert.equal(result.damageTaken,200);
+  assert.equal(result.damageDealt,10);
+  assert.equal(result.controlSeconds,1);
+});
+
+test('a missed advance cue still allows reacting to a disarm that caused no damage', () => {
+  const events = [attack(1,{damage:0,control:2,controlType:'disarm',cueLead:.6,cueReliability:0}),shot(1.6)];
+  const result = simulateFight({events,duration:4},own,[effect('Unstoppable')]);
+  assert.equal(result.damageDealt,10);
+  assert.equal(result.controlSeconds,.25);
+});
+
+test('disabling an enemy stops active casts but does not erase healing already applied', () => {
+  const heal = {source:'enemy:1',kind:'heal',target:'enemy',amount:200,delivery:'ability'};
+  const events = [attack(.1,{ability:'Cast',delivery:'ability',distance:5,cueLead:0}),
+    {...heal,time:1},{...heal,time:2,application:false,appliedAt:0},{...heal,time:6}];
+  const result = simulateFight({events,enemyHealth:{'enemy:1':{health:200,maxHealth:1200}}},own,[effect('Cursed Relic')]);
+  assert.equal(result.enemyHealth['enemy:1'].health,600);
+  assert.equal(result.healingDenied,200);
+});
+
+test('Return Fire responds only to personal damage after activation and accounts for the attacker’s resistance', () => {
+  const events = [attack(.1,{channel:'bullet',delivery:'gun'}), attack(1,{channel:'bullet',delivery:'gun'}),
+    attack(2,{channel:'spirit',delivery:'ability'}), attack(3,{channel:'melee'}),
+    attack(4,{channel:'bullet',delivery:'gun',target:'ally'}),attack(8,{channel:'bullet',delivery:'gun'})];
+  const result = simulateFight({events,enemyHealth:{'enemy:1':{health:1200,resistances:{bullet:.2}}}},own,[effect('Return Fire')]);
+  const returns = result.actions.filter(a=>a.type==='return-fire');
+  assert.deepEqual(returns.map(a=>a.time),[1,2]);
+  assert.ok(Math.abs(result.damageDealt - (90*.65 + 100*.25)*.8)<1e-8);
+  assert.equal(result.damageTaken,470);
+});
+
+test('Healing Nova heals gradually, respects ally range and cannot undo lethal damage', () => {
+  const events = [attack(.1,{target:'ally',distance:12,damage:500}),attack(.2,{damage:100})];
+  const run = (events,duration=4) => simulateFight({events,duration,allyMaxHealth:1000},own,[effect('Healing Nova')]);
+  assert.equal(run(events).allyHealing,325);
+  assert.equal(run(events).healing,325);
+  assert.equal(run(events,.59).healing,0);
+  assert.ok(run(events,1.6).allyHealing > 0 && run(events,1.6).allyHealing < 325);
+  assert.equal(run([{...events[0],distance:24},events[1]]).allyHealing,0);
+  assert.equal(run([...events,attack(.5,{damage:2000})]).alive,false);
+  assert.equal(run([...events,attack(.5,{damage:2000})]).healing,0);
+});

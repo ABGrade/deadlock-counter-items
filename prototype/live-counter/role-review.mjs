@@ -1,4 +1,7 @@
+import {coveredSeconds} from './fight.mjs';
+
 const dimensions = ['survival', 'health', 'damageDealt', 'healingDenied', 'allyHealth', 'actionUptime'];
+const protectionWindows = new Set(['activate', 'barrier', 'parry-attempt']);
 
 // Editorial weights for the experimental review. The simulator supplies the deltas.
 const weightsByRole = {
@@ -21,7 +24,7 @@ const uptime = (state, duration) => 1 - Math.min(1, blockedSeconds(state) / dura
 
 function valueItem(outcomes, scenarios, weights, item, slotChange) {
   const components = Object.fromEntries([...dimensions, 'purchase'].map(name => [name, 0]));
-  const evidence = {meanDamageDelta:0, meanLostDamage:0, meanHealthDelta:0,
+  const evidence = {meanDamageDelta:0, meanLostDamage:0, meanDamageTakenDelta:0, meanHealthDelta:0,
     meanActionBlockedDelta:0, activationShare:0, meanActiveSeconds:0};
   for (const {id, probability, importance, before, after} of outcomes) {
     const scenario = scenarios.get(id);
@@ -41,12 +44,17 @@ function valueItem(outcomes, scenarios, weights, item, slotChange) {
     for (const [index, name] of dimensions.entries()) components[name] += differences[index] * weights[index] * mass;
     evidence.meanDamageDelta += probability * damageDelta;
     evidence.meanLostDamage += probability * Math.max(0, -damageDelta);
+    evidence.meanDamageTakenDelta += probability * (after.damageTaken - before.damageTaken);
     evidence.meanHealthDelta += probability * healthDelta;
     evidence.meanActionBlockedDelta += probability * (blockedSeconds(after) - blockedSeconds(before));
-    const activations = after.actions.filter(action => action.item === item.key && action.type === 'activate' && Number.isFinite(action.until));
-    if (activations.length) evidence.activationShare += probability;
-    evidence.meanActiveSeconds += probability * activations.reduce((seconds, action) =>
-      seconds + Math.max(0, Math.min(action.until, duration) - action.time), 0);
+    const end = after.engagementEnd ?? duration;
+    const windows = after.actions.filter(action => action.item === item.key && action.target === 'self' &&
+      protectionWindows.has(action.type) && Number.isFinite(action.until) && action.time <= end);
+    if (windows.length) {
+      evidence.activationShare += probability;
+      evidence.meanActiveSeconds += probability * coveredSeconds(windows.map(action =>
+        [action.time, Math.min(action.endedAt ?? action.until, end)]));
+    }
   }
   const combatValue = Object.values(components).reduce((sum, points) => sum + points, 0);
   const investment = item.netCost + basicItemCost * Math.max(0, slotChange);
@@ -80,6 +88,7 @@ export function reviewRoleFit(result, {budget = topTierCost, role = result?.own?
     assumptions:[
       'Веса отражают задачу роли. Обе оценки используют одни и те же сценарии боя.',
       'Ролевая оценка учитывает итоговый урон, предотвращённое лечение, здоровье, выживание и возможность действовать.',
+      'Окно личной защиты усредняется по всем боям и обрезается при смерти, отступлении, расходе барьера или парирования. Если откат не задан, предмет готов к началу каждого боя.',
       'Доплата и каждый новый занятый слот уменьшают положительную ценность покупки. Вес слота равен 800 душам в этой шкале.',
       'Без сопоставимых исходов боя остаётся только текущая оценка.',
     ]};

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emptySnapshot, scenarioFile, readScenario, prepareSnapshot, referencesToEnemy } from './build/lab-situation.mjs';
+import { emptySnapshot, scenarioFile, readScenario, prepareSnapshot, referencesToEnemy } from './situation.mjs';
 import { analyzeMatch } from './model.mjs';
 
 test('a situation file round-trips editable timelines, two alternatives at one minute, and advanced event fields', () => {

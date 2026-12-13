@@ -172,6 +172,7 @@ test('own HUD separates concealed or unresolved slots from a confirmed empty inv
   assert.equal(state.read().ownHudItems, undefined);
   first.classes.push('metalSkin');
   assert.equal(state.read().ownHudInventory, 'partial');
+  assert.equal(state.read().ownHudMaxItems, 2);
   assert.deepEqual(state.read().ownHudItems, [key]);
   second.classes.length = 0;
   assert.equal(state.read().ownHudInventory, 'known');
@@ -512,4 +513,44 @@ test('training can show an empty roster when the top bar is absent', () => {
   const {diagnostic, ...snapshot} = state.read();
   assert.deepEqual(snapshot, {own:'Haze', enemies:[], ready:true, training:true, key:'[true,"Haze",[]]', reason:''});
   assert.equal(diagnostic.phase, 'training');
+});
+
+test('ally items are isolated from local and enemy slots, age when hidden and clear on sale', () => {
+  const key = 'upgrade_metal_skin';
+  const state = fixture({training:true,time:'11:15',live:{catalog:{items:[{key}]}, classes:{[key]:'metalSkin'}}});
+  player(state.enemy,'Bebop');
+  const card = state.friendly.children[1];
+  const mods = panel(card.FindChildTraverse('PlayerNameNWContainer'),'PlayerModsContainer');
+  const row = panel(panel(mods, 'mod_universal'), 'ModIconsContainer');
+  panel(panel(mods, 'mod_universal_locked'), 'ModIconsContainer');
+  const first = panel(row,'',['hasAbility','metalSkin']);
+  first.paneltype = 'CitadelModIcon';
+  for (let i=0;i<11;i++) panel(row).paneltype = 'CitadelModIcon';
+  const observed = state.read();
+  assert.deepEqual(observed.allies,[{hero:'Bebop',items:[key],inventory:'complete',ageSeconds:0}]);
+  assert.deepEqual(observed.enemyLoadouts,[null]);
+  first.classes.push('isHidden');
+  state.clock.text = '12:42';
+  assert.deepEqual(state.read().allies,[{hero:'Bebop',items:[key],inventory:'partial',ageSeconds:60}]);
+  first.classes.length = 0;
+  assert.deepEqual(state.read().allies,[{hero:'Bebop',items:[],inventory:'complete',ageSeconds:0}]);
+});
+
+test('enemy cache ages on the match clock and clears after a confirmed sale of the last item', () => {
+  const key = 'upgrade_metal_skin';
+  const state = fixture({training:true,time:'11:15',live:{catalog:{items:[{key}]}, classes:{[key]:'metalSkin'}}});
+  const {card} = player(state.enemy,'Wraith');
+  const mods = panel(card.FindChildTraverse('PlayerNameNWContainer'),'PlayerModsContainer');
+  const row = panel(panel(mods, 'mod_universal'), 'ModIconsContainer');
+  panel(panel(mods, 'mod_universal_locked'), 'ModIconsContainer');
+  const first = panel(row,'',['hasAbility','metalSkin']);
+  first.paneltype = 'CitadelModIcon';
+  for (let i=0;i<11;i++) panel(row).paneltype = 'CitadelModIcon';
+  assert.deepEqual(state.read().enemyLoadouts[0],{items:[key], inventory:'complete', ageSeconds:0});
+  first.classes.push('isHidden');
+  state.clock.text = '12:42';
+  assert.equal(state.read().enemyLoadouts[0].ageSeconds,60);
+  assert.equal(state.read().enemyLoadouts[0].inventory,'partial');
+  first.classes.length = 0;
+  assert.deepEqual(state.read().enemyLoadouts,[null]);
 });

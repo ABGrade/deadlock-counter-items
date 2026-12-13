@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { parseReplays } from './replay.mjs';
 import { analyzeMatch } from './model.mjs';
 
 function load(path) {
@@ -32,10 +33,22 @@ function show(result) {
 
 try {
   const {values, positionals} = parseArgs({allowPositionals: true, options: {
-    demo: {type: 'boolean'}, json: {type: 'boolean'}, help: {type: 'boolean'},
+    log: {type:'string'}, demo: {type: 'boolean'}, json: {type: 'boolean'}, help: {type: 'boolean'},
   }});
   if (values.help) {
-    console.log('node prototype/live-counter/cli.mjs [снимок.json] [--json]\nnode prototype/live-counter/cli.mjs --demo');
+    console.log('node prototype/live-counter/cli.mjs [снимок.json] [--json]\nnode prototype/live-counter/cli.mjs --demo\nnode prototype/live-counter/cli.mjs --log console.log');
+  } else if (values.log) {
+    if (positionals.length || values.demo) throw new Error('Для --log нужен только путь к журналу.');
+    const matches = parseReplays(readFileSync(values.log,'utf8'));
+    const rows = matches.flatMap((match,index) => match.frames.map(frame => {
+      const result = analyzeMatch(frame.input);
+      const top = result.byBudget[6400].team.slice(0,3).map(item => item.name);
+      return {match:index+1, second:frame.second, hero:result.own.hero, role:result.own.role,
+        recorded:frame.recorded.team[0]?.[0], top:top.join(', ')};
+    }));
+    if (!rows.length) throw new Error('В журнале нет снимков Counter Items.');
+    if (values.json) console.log(JSON.stringify(rows, null, 2));
+    else console.table(rows);
   } else {
     if (positionals.length > 1 || (values.demo && positionals.length)) throw new Error('Укажи один файл снимка или --demo');
     const demo = values.demo ? ['weapon', 'spirit', 'counterspell'] : [];

@@ -69,6 +69,7 @@ const catalogRules = Object.freeze({
   upgrade_reinforcing_casings: 'Escalating Resilience',
   upgrade_aprounds: 'Armor Piercer', upgrade_grit: 'Grit', upgrade_guardian_ward: 'Guardian Ward',
   upgrade_colossus: 'Colossus', upgrade_warp_stone: 'Warp Stone', upgrade_aoe_root: 'Vortex Web',
+  upgrade_return_fire: 'Return Fire', upgrade_health_nova: 'Healing Nova',
   upgrade_spirit_sap: 'Spirit Sap', upgrade_spirit_snatch: 'Spirit Snatch',
 });
 
@@ -82,11 +83,13 @@ export function itemEffects(item) {
   const rule = item.counterRule ?? catalogRules[item.key];
   if (!supportedItemNames.includes(rule)) return null;
   const required = {
-    'Battle Vest': ['BulletResist'], 'Bullet Resilience': ['BulletResist', 'BulletResistBelowThreshold'],
-    'Spirit Resilience': ['TechResist', 'TechResistBelowThreshold'], 'Close Quarters': ['MeleeResistPercent'],
-    'Juggernaut': ['MeleeResistPercent'], 'Rebuttal': ['MeleeResistPercent', 'ParrySuccessHealPercentage'],
+    'Battle Vest': ['BulletResist','LifeThreshold','BaseAttackDamagePercent','BonusFireRate'], 'Bullet Resilience': ['BulletResist', 'BulletResistBelowThreshold'],
+    'Spirit Resilience': ['TechResist', 'TechResistBelowThreshold'], 'Close Quarters': ['MeleeResistPercent','CloseRangeBonusWeaponPower','CloseRangeBonusDamageRange'],
+    'Juggernaut': ['MeleeResistPercent','FireRateSlow','FireRateSlowDuration'], 'Rebuttal': ['MeleeResistPercent', 'ParrySuccessHealPercentage'],
     'Counterspell': ['AbilityCooldown', 'SpellParryDuration', 'HealOnSuccess'],
     'Metal Skin': ['AbilityCooldown', 'AbilityDuration', 'BulletResist'],
+    'Return Fire': ['AbilityCooldown','AbilityDuration','BulletResist','BulletDamageReflectedPct','SpiritDamageReflectedPct'],
+    'Healing Nova': ['AbilityCooldown','TotalHealthRegen','RegenDuration','AuraRadius','SpiritPower'],
     'Debuff Reducer': ['StatusResistancePercent'], 'Dispel Magic': ['AbilityCooldown', 'HealOnActivate', 'TechResist'],
     'Healbane': ['AbilityDuration', 'HealAmpReceivePenaltyPercent'],
     'Decay': ['AbilityCooldown', 'AbilityDuration', 'AbilityCastRange', 'HealAmpReceivePenaltyPercent', 'DotHealthPercent'],
@@ -100,7 +103,7 @@ export function itemEffects(item) {
     'Cheat Death': ['BonusHealth', 'BulletResist', 'AbilityCooldown', 'DeathImmunityDuration', 'DeathImmunityDamageReduction', 'HealAmpReceivePenaltyPercent'],
     'Knockdown': ['AbilityCooldown', 'AbilityCastRange', 'StunDelay', 'StunDuration'],
     'Slowing Hex': ['AbilityCooldown', 'AbilityCastRange', 'AbilityDuration'],
-    'Disarming Hex': ['AbilityCooldown', 'AbilityCastRange', 'AbilityDuration'],
+    'Disarming Hex': ['AbilityCooldown', 'AbilityCastRange', 'AbilityDuration','BulletArmorReduction'],
     'Crippling Headshot': ['DebuffDuration', 'HealAmpReceivePenaltyPercent', 'BulletResistReduction', 'MagicResistReduction'],
     'Siphon Bullets': ['BulletResist', 'HealthStealPctHero', 'ProcCooldown', 'StealDuration'],
     'Toxic Bullets': ['BuildUpPerShot', 'BuildUpDuration', 'DotHealthPercent', 'DotDuration', 'HealAmpReceivePenaltyPercent'],
@@ -110,7 +113,7 @@ export function itemEffects(item) {
     'Rusted Barrel': ['AbilityCooldown','AbilityDuration','AbilityCastRange','FireRateSlow','BulletArmorReduction'],
     'Suppressor': ['AbilityDuration','FireRateSlow','BulletResist'],
     "Hunter's Aura": ['Radius','FireRateSlow','BulletArmorReduction'],
-    "Enchanter's Emblem": ['TechResist'],
+    "Enchanter's Emblem": ['TechResist','LifeThreshold','TechPower'],
     'Silence Wave': ['AbilityCooldown','AbilityDuration','AbilityCastRange','Damage'],
     'Cursed Relic': ['AbilityCooldown','AbilityDuration','AbilityCastRange','OutgoingDamagePenaltyPercent'],
     'Silencer': ['TechResist','TechDamageReduction','SilenceDuration','DebuffDuration','ImmunityDuration','BuildUpPerShot','BuildUpDuration'],
@@ -136,7 +139,9 @@ export function itemEffects(item) {
   switch (rule) {
     case 'Battle Vest':
       resist('bullet', 'BulletResist');
-      effect.limitations.push('Conditional weapon/fire-rate buffs and out-of-combat regeneration omitted.');
+      effect.passive.highHealth = {above:ratio('LifeThreshold'),
+        weaponMultiplier:(1 + ratio('BaseAttackDamagePercent')) * (1 + ratio('BonusFireRate'))};
+      effect.limitations.push('Fire rate is approximated by equivalent sustained damage. Out-of-combat regeneration omitted.');
       break;
     case 'Bullet Resilience':
     case 'Spirit Resilience': {
@@ -149,12 +154,14 @@ export function itemEffects(item) {
     }
     case 'Close Quarters':
       resist('melee', 'MeleeResistPercent');
-      effect.limitations.push('Close-range weapon-power bonus omitted without the base weapon damage/power decomposition.');
+      effect.passive.closeWeapon = {range:n('CloseRangeBonusDamageRange'), bonus:ratio('CloseRangeBonusWeaponPower')};
+      effect.limitations.push('Weapon power approximated as a multiplier on ordinary shots in range.');
       break;
     case 'Juggernaut':
       resist('melee', 'MeleeResistPercent');
       effect.passive.regen = n('BonusHealthRegen', 0);
-      effect.limitations.push('Enemy fire-rate slow, slow resistance and movement speed omitted.');
+      effect.passive.retaliation = {fireSlow:ratio('FireRateSlow'), duration:n('FireRateSlowDuration')};
+      effect.limitations.push('Subsequent ordinary shots are attenuated per attacker. Movement speed and slow resistance omitted.');
       break;
     case 'Rebuttal':
       resist('melee', 'MeleeResistPercent');
@@ -173,6 +180,16 @@ export function itemEffects(item) {
       resist('bullet', 'BulletResist');
       effect.defense = active('bullet-immunity');
       effect.limitations.push('Bullet immunity does not remove on-hit debuffs or associated Spirit damage; mobility penalty omitted.');
+      break;
+    case 'Return Fire':
+      effect.defense = {...active('return-fire'), bullet:ratio('BulletDamageReflectedPct'), spirit:ratio('SpiritDamageReflectedPct')};
+      effect.limitations.push('Returned shots use health damage after mitigation and target bullet resist. Travel time and evasions are omitted.');
+      break;
+    case 'Healing Nova':
+      if (n('RegenDuration') <= 0) return null;
+      effect.passive.spiritPower = n('SpiritPower');
+      effect.defense = {...active('healing-nova', n('RegenDuration')), heal:n('TotalHealthRegen'), range:n('AuraRadius')};
+      effect.limitations.push('Base healing only, spread across the duration. Covers one ally if observed in range at cast time.');
       break;
     case 'Debuff Reducer':
       effect.passive.statusResistance = ratio('StatusResistancePercent');
@@ -248,6 +265,7 @@ export function itemEffects(item) {
     case 'Slowing Hex':
     case 'Disarming Hex':
       effect.offense = active(rule === 'Slowing Hex' ? 'mobility-lock' : 'disarm');
+      if (rule === 'Disarming Hex') effect.offense.bullet = Math.abs(ratio('BulletArmorReduction'));
       effect.limitations.push('Only compatible mobility or weapon delivery is blocked. Existing debuffs and their ticks continue.');
       break;
     case 'Crippling Headshot':
@@ -298,7 +316,8 @@ export function itemEffects(item) {
       break;
     case "Enchanter's Emblem":
       resist('spirit', 'TechResist');
-      effect.limitations.push('Out-of-combat regen, conditional Spirit Power and ability cooldown are omitted.');
+      effect.passive.highHealth = {above:ratio('LifeThreshold'), spiritPower:n('TechPower')};
+      effect.limitations.push('Out-of-combat regen and ability cooldown are omitted.');
       break;
     case 'Silence Wave':
       effect.offense = {...active('silence'), damage:n('Damage'), speed:projectileSpeed.silenceWave};

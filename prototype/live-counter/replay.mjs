@@ -73,7 +73,7 @@ function deathsForFrame(deaths, ids, ages, second, enemies) {
   });
 }
 
-function enemyLoadout(enemy, observation, ageSeconds) {
+function playerLoadout(enemy, observation, ageSeconds) {
   if (observation?.hero !== enemy.hero) return {...enemy, inventory:'unknown'};
   const items = array(observation.items).filter(itemKey);
   const complete = Array.isArray(observation.items) && observation.visibility === 'complete';
@@ -96,6 +96,7 @@ function matchReplay(key, rows) {
   const deaths = new Map();
   const recorded = new Map();
   let lineup = null;
+  let allies = [];
   if (rows.every(row => integer(row.seq))) rows.sort((a, b) => a.seq - b.seq);
   const sequences = new Set();
   for (const row of rows) {
@@ -112,10 +113,11 @@ function matchReplay(key, rows) {
       replay.client = number(row.client);
     } else if (row.event === 'lineup') {
       replay.own = name(row.own) ?? replay.own;
+      allies = array(row.allies).slice(0, 5);
       lineup = array(row.enemies).slice(0, 6);
       if (!replay.build && row.phase === 'training') replay.training = true;
     } else if (row.event === 'inventory') {
-      if (row.slot === 'own' || slotNumber(row.slot)) inventory.set(String(row.slot), row);
+      if (row.slot === 'own' || /^ally:[1-5]$/.test(row.slot) || slotNumber(row.slot)) inventory.set(String(row.slot), row);
     } else if (row.event === 'death' && integer(row.death)) {
       if (!deaths.has(row.death) || row.sample !== 'unavailable') deaths.set(row.death, deathSummary(row));
     } else if (row.event === 'calculation' && integer(row.id)) {
@@ -126,21 +128,28 @@ function matchReplay(key, rows) {
       const personal = inventory.get('own');
       if (personal?.hero === hero && Array.isArray(personal.items)) own.items = personal.items.filter(itemKey);
       if (integer(row.ownSouls)) own.souls = row.ownSouls;
+      if (own.items?.includes(row.ownRecentItem)) own.recentItem = row.ownRecentItem;
+      if (row.ownFreeSlots === 0 && own.items?.length === 12) {
+        own.freeSlots = 0;
+        own.autoReplace = true;
+      }
       const slots = lineup ? lineup.map((heroName, index) => [String(index + 1), heroName]) :
-        [...inventory].filter(([slot]) => slot !== 'own').sort(([a], [b]) => Number(a) - Number(b))
+        [...inventory].filter(([slot]) => slotNumber(slot)).sort(([a], [b]) => Number(a) - Number(b))
           .map(([slot, observation]) => [slot, observation.hero]);
       const enemies = slots.flatMap(([slot, heroName]) => name(heroName) ?
-        [enemyLoadout({hero:heroName, slot}, inventory.get(slot), row.enemyInventoryAges?.[Number(slot) - 1])] : []);
+        [playerLoadout({hero:heroName, slot}, inventory.get(slot), row.enemyInventoryAges?.[Number(slot) - 1])] : []);
       const minute = number(row.minute);
       const deathIds = array(row.deathIds).slice(0, 12);
       const input = {
+        ...(allies.length ? {allies:allies.flatMap((ally, index) => name(ally) && ally !== hero ?
+          [playerLoadout({hero:ally}, inventory.get('ally:' + (index + 1)), row.allyInventoryAges?.[index])] : [])} : {}),
         own, enemies, minute:minute ?? Math.floor((second ?? 0) / 60),
         deaths:deathsForFrame(deaths, deathIds, array(row.deathAges), second, enemies),
         scenarioCount:integer(row.scenarioCount) && row.scenarioCount >= 4 && row.scenarioCount <= 120 ? row.scenarioCount : 12,
       };
       replay.frames.push({
         id:row.id, second, minute, input, recorded:null, deathIds:deathIds.filter(integer),
-        damageMix:readDamage(row.damageMix), mode:row.mode === 'fallback' ? 'fallback' : 'live',
+        damageMix:readDamage(row.damageMix), mode:row.mode === 'lite' ? 'lite' : row.mode === 'fallback' ? 'fallback' : 'live',
       });
     } else if (row.event === 'scores' || row.event === 'display') {
       const id = row.calculation;

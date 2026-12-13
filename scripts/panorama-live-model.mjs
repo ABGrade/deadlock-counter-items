@@ -6,11 +6,13 @@ export async function liveModelSource(root) {
   const modules = [
     ['profileModule', 'profiles.mjs', [], ['profiles', 'russianAliases', 'spiritFromGun']],
     ['roleModule', 'roles.mjs', [], ['heroRoles']],
+    ['buyerModule', `${model}/buyer.mjs`, ['profileModule', 'roleModule'], ['inferRole','createBuyerFit']],
     ['mechanicsModule', `${model}/mechanics.mjs`, [], ['baseItemEffect', 'itemEffects', 'MODEL_COVERAGE', 'compareKeys']],
-    ['fightModule', `${model}/fight.mjs`, ['mechanicsModule'], ['simulateFight']],
-    ['matchupModule', `${model}/matchup.mjs`, ['profileModule','mechanicsModule'], ['cheatDeathMatchup', 'escapeRating']],
-    ['threatModule', `${model}/threats.mjs`, ['profileModule', 'roleModule', 'matchupModule', 'mechanicsModule'], ['buildThreats', 'generateScenariosIncrementally', 'offensiveStats']],
-    ['modelModule', `${model}/model-core.mjs`, ['profileModule', 'roleModule', 'mechanicsModule', 'fightModule', 'threatModule', 'matchupModule'], ['createCounterModel']],
+    ['fightModule', `${model}/fight.mjs`, ['mechanicsModule'], ['simulateFight','prepareTimeline']],
+    ['matchupModule', `${model}/matchup.mjs`, ['profileModule','mechanicsModule'], ['cheatDeathMatchup', 'escapeRating', 'escapeAbility']],
+    ['threatModule', `${model}/threats.mjs`, ['profileModule', 'buyerModule', 'matchupModule', 'mechanicsModule'], ['buildThreats', 'generateScenariosIncrementally', 'offensiveStats','investmentBonuses']],
+    ['predictModule', `${model}/predict.mjs`, ['profileModule'], ['purchaseContext','predictPurchase','featureNames']],
+    ['modelModule', `${model}/model-core.mjs`, ['profileModule', 'buyerModule', 'mechanicsModule', 'fightModule', 'threatModule', 'matchupModule','predictModule'], ['createCounterModel']],
   ];
   const code = await Promise.all(modules.map(async ([name, file, dependencies, exports]) => {
     const source = (await readFile(join(root, file), 'utf8')).replaceAll('\r\n', '\n');
@@ -48,9 +50,9 @@ export function liveModelData(catalog, dossiers, rawItems) {
         'reload_single_bullets','reload_single_bullets_initial_delay']
         .map(key => [key, hero.weapon?.[key]]))}]));
   return {schema:2, components, baseHeroes, catalog:{metadata:catalog.metadata,
-    items:catalog.items.map(({id, key, name, nameRu, cost, tier, category, properties, counterRule}) =>
-      ({id, key, name, nameRu, cost, tier, category, counterRule, properties:compactProperties(properties)})),
+    items:catalog.items.map(({id, key, name, nameRu, cost, tier, category, disabledOnHeroes, properties, counterRule}) =>
+      ({id, key, name, nameRu, cost, tier, category, disabledOnHeroes, counterRule, properties:compactProperties(properties)})),
     heroes:catalog.heroes.map(({id, key, name, nameRu, abilities}) => ({id, key, name, nameRu,
-      abilities:abilities.map(({name, properties}) => ({name, properties:compactProperties(properties)}))})),
+      abilities:abilities.map(({key, name, properties, movement}) => ({key, name, movement, properties:compactProperties(properties)}))})),
   }};
 }

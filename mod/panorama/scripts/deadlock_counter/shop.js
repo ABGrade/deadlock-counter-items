@@ -6,9 +6,9 @@
   var engine = shop.DeadlockCounterEngine;
   var items = shop.DeadlockCounterItems;
   var rosterApi = shop.DeadlockCounterRoster;
-  var roster = data && rosterApi && rosterApi.create(shop, data.heroes, data.live);
+  var roster = data && rosterApi && rosterApi.create(shop, data.heroes, data.live ?? data.lite);
   var deathReport = shop.DeadlockCounterDeathReport;
-  var telemetry = data?.live ? shop.DeadlockCounterTelemetry : null;
+  var telemetry = data?.live || data?.lite ? shop.DeadlockCounterTelemetry : null;
   var deathHistory = new Map();
   var deathEpoch;
   var deathHud;
@@ -20,6 +20,19 @@
   var watchedDeathCount;
   var state = {budget:6400, view:'team', snapshot:null, traceCalculation:null,
     contextKey:null, resultKey:null, result:null, fallback:false, ownInventory:null};
+  var litePages = new Map();
+  var liteKey;
+  function litePage(snapshot) {
+    var key = JSON.stringify([snapshot.own, snapshot.enemies, snapshot.minute, snapshot.ownHudItems]);
+    if (key !== liteKey) {
+      liteKey = key;
+      litePages.clear();
+    }
+    var page = state.view + state.budget;
+    if (!litePages.has(page)) litePages.set(page, engine.liteView(data, snapshot, state.view, state.budget));
+    return litePages.get(page);
+  }
+
   var calculation = null;
   var openingRefresh = null;
   var backgroundRefresh = null;
@@ -128,7 +141,12 @@
       label(box, 'DCDescription', 'Доплата ' + money(item.netCost) + ' · полная цена ' + money(item.cost) +
         ' · компоненты ' + item.upgradeFrom.join(', '));
     }
-    var souls = items?.readSouls ? items.readSouls() : state.snapshot?.ownLoadout?.souls;
+    if (item.replacement) {
+      var candidate = data.live?.catalog?.items?.find(entry => entry.name === item.replacement);
+      label(box, 'DCDescription', 'Слоты заняты. Кандидат на замену · ' + (candidate?.nameRu || item.replacement) +
+        (Number.isFinite(item.walletCost) ? '. Доплата без учёта продажи · ' + money(item.walletCost) : ''));
+    }
+    var souls = items?.readSouls?.() ?? state.snapshot?.ownLoadout?.souls;
     if (Number.isFinite(souls) && Number.isFinite(item.walletCost)) {
       var missing = item.walletCost - souls;
       label(box, 'DCDescription', missing > 0 ? 'До покупки не хватает ' + money(missing) :
@@ -316,8 +334,8 @@
       label(target, 'DCMessage', waiting || 'Открой магазин после раскрытия состава.');
     } else if (!snapshot.enemies.length) {
       label(target, 'DCMessage', 'Добавь противника, чтобы получить рекомендации.');
-    } else if (state.result) {
-      var match = state.result.phases.any;
+    } else if (data.lite || state.result) {
+      var match = data.lite ? litePage(snapshot) : state.result.phases.any;
       if (state.fallback) {
         panels.status.text = 'Динамический расчёт недоступен · только состав';
         panels.status.RemoveClass('DCHidden');
@@ -377,7 +395,7 @@
         do {
           step = job.work.next();
           count += 1;
-        } while (!step.done && count < 4 && Date.now() - start < budget);
+        } while (!step.done && count < 12 && Date.now() - start < budget);
         job.maxSlice = Math.max(job.maxSlice, Date.now() - start);
         job.steps += count;
         if (!step.done) {
@@ -404,12 +422,13 @@
   }
 
   function logDiagnostic(kind, fields) {
+    if (data?.lite) return;
     if (typeof $.Msg !== 'function' || (kind !== 'model' && diagnostics.size >= 64)) return;
     var entry = JSON.stringify(fields);
     var key = kind + ' ' + entry;
     if (diagnostics.has(key)) return;
     diagnostics.add(key);
-    $.Msg((data && data.live ? '[CounterItems 0.4] ' : '[CounterItems 0.3] ') + key);
+    $.Msg((data && data.live ? '[CounterItems 0.7] ' : '[CounterItems 0.3] ') + key);
   }
 
   function restoreStock(reason) {
@@ -635,11 +654,43 @@
     // A precise HUD read supersedes old evidence. Include current shop
     // purchases and exclude consumed items if the two native views disagree.
     var previousItems = completeHud ? [] : cached?.items || [];
-    var visible = [...previousItems, ...hudItems, ...stockItems].filter(item => !consumed.includes(item));
-    var personal = Array.from(new Set(visible)).sort();
-    state.ownInventory = {matchEpoch, training, own, items:personal};
+    var confirmed = Array.from(new Set([...stockItems, ...hudItems])).filter(item => !consumed.includes(item));
+    // In partial reads, a finished upgrade replaces its old, unseen components.
+    // Keep an explicitly repurchased component if the current HUD shows both.
+    var excluded = new Set(consumed);
+    function excludeParts(key) {
+      for (const part of data.live.components?.[key] || []) {
+        if (excluded.has(part)) continue;
+        excluded.add(part);
+        excludeParts(part);
+      }
+    }
+    for (const key of confirmed) excludeParts(key);
+    // Keep recency order internally, sorted keys only for the model/cache key.
+    // A profile assembled from multiple partial snapshots must fit real slots.
+    var limit = Math.min(12, Math.max(confirmed.length, snapshot.ownHudMaxItems ?? 12));
+    var retained = previousItems.filter(key => !excluded.has(key) && !confirmed.includes(key));
+    var recent = confirmed.concat(retained).slice(0, limit);
+    var personal = recent.slice().sort();
+    // A sorted inventory has no purchase order. Infer only a single new key
+    // between confirmed snapshots, including upgrades that consume components.
+    var recentItem = cached?.recentItem;
+    if (known && cached?.confirmed) {
+      var added = personal.filter(key => !cached.confirmed.includes(key));
+      if (added.length) recentItem = added.length === 1 ? added[0] : undefined;
+    }
+    if (!personal.includes(recentItem) || (!known && personal.some(key => !cached?.confirmed?.includes(key)))) {
+      recentItem = undefined;
+    }
+    state.ownInventory = {matchEpoch, training, own, items:recent, recentItem,
+      confirmed:known ? personal : cached?.confirmed};
     snapshot.ownLoadout = {items:known || personal.length ? personal : undefined, souls:stock?.souls,
       inventory:known ? 'known' : personal.length ? 'partial' : 'unknown'};
+    if (recentItem) snapshot.ownLoadout.recentItem = recentItem;
+    if (known && personal.length === 12) {
+      snapshot.ownLoadout.freeSlots = 0;
+      snapshot.ownLoadout.autoReplace = true;
+    }
     return personal;
   }
 
@@ -678,17 +729,23 @@
     telemetry?.observe(snapshot,origin);
     var loadouts = snapshot.enemies.map(function (_, index) {
       var entry = snapshot.enemyLoadouts?.[index];
-      return entry && [entry.inventory, entry.items];
+      return entry && [entry.inventory, entry.items, Math.floor((entry.ageSeconds || 0) / 60)];
     });
-    var deaths = snapshot.deaths?.map(function ({ageSeconds, ...entry}) { return entry; });
-    // Rediscover purchase and recap content immediately. Age-based weights and
-    // progression update together when the match reaches another stage bucket.
-    var minute = Number.isFinite(snapshot.minute) ? Math.floor(snapshot.minute / 5) : null;
-    var key = JSON.stringify([context, minute, personal, loadouts, deaths]);
+    var deaths = snapshot.deaths?.map(function ({ageSeconds, ...entry}) {
+      return [entry, Math.floor(ageSeconds / 60)];
+    });
+    // Keep the five-minute progression cache, but invalidate at the actual
+    // purchase phase boundaries and as cached enemy/recap evidence ages.
+    var cutoffs = data.purchases?.metadata?.phaseCutoffsMinutes ?? [12,24];
+    var minute = Number.isFinite(snapshot.minute) ? [Math.floor(snapshot.minute / 5),
+      cutoffs.filter(cutoff => snapshot.minute >= cutoff).length] : null;
+    var key = JSON.stringify([context, minute, personal, snapshot.ownLoadout?.freeSlots,
+      snapshot.ownLoadout?.recentItem, loadouts, snapshot.allies, deaths]);
+    // A temporary simulator failure must not pin the fallback until a purchase.
+    // Retry on a background tick, never with every toggle of the native shop.
     if (key === state.resultKey) {
-      if (calculation) {
-        cancelCalculation();
-      }
+      if (calculation && calculation.key !== key) cancelCalculation();
+      if (state.fallback && origin === 'hud' && !calculation) beginCalculation(snapshot, key);
     } else if (key !== calculation?.key) {
       beginCalculation(snapshot, key);
       if (shopOpen && !state.result) render();
@@ -746,6 +803,7 @@
       if (openNow !== nativeShopWasOpen) {
         nativeShopWasOpen = openNow;
         if (openNow) {
+          if (data?.lite) return false;
           if (data?.live && engine?.beginLive) {
             // Confirm the current match before the counter tab can show cached cards.
             readRecommendations('shop');
@@ -770,6 +828,12 @@
   }
 
   function show() {
+    if (data?.lite && roster) {
+      state.snapshot = roster.read();
+      telemetry?.observe(state.snapshot,'tab');
+      state.traceCalculation = state.snapshot.ready && state.snapshot.enemies.length
+        ? telemetry?.calculated(state.snapshot,null) : null;
+    }
     if (anchor) shop.RemoveClass('DCAnchor_' + anchor);
     anchor = nativeSelection();
     shop.AddClass('DCAnchor_' + anchor);

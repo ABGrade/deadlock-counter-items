@@ -1,5 +1,8 @@
   const engine = $.GetContextPanel().DeadlockCounterEngine;
   const actionNotes = {
+    'escape-stopped':'Мешает цели разорвать дистанцию',
+    'return-fire':'Возвращает часть урона атакующему', 'heal-ally':'Восстанавливает здоровье союзника',
+    'control-resisted':'Предотвращает контроль',
     'parry-block':'Контрчары успевают закрыть попадание', 'threat-stopped':'Предмет успевает остановить угрозу',
     'healing-denied':'Предмет мешает цели восстановить здоровье', 'barrier-absorb':'Барьер принимает часть урона',
     'damage-reduced':'Предмет снижает урон попадания', 'cleanse':'Предмет снимает опасный эффект',
@@ -25,6 +28,7 @@
       minute: Number.isFinite(selection.minute) ? selection.minute : undefined,
       scenarioCount:12,
       own:{hero:selection.own, ...selection.ownLoadout},
+      allies:selection.allies ?? [],
       enemies:selection.enemies.map((hero, index) => ({hero, slot:String(index + 1), ...evidence[index]})),
       deaths:selection.deaths,
     };
@@ -49,8 +53,22 @@
     // Use fixed anchors so filtering the shortlist cannot change its scores.
     const liveScore = Math.round(105 * row.scoreExact / (row.scoreExact + 5));
     const purchase = {...entry, score:row.score, liveScore,
-      netCost:row.netCost, walletCost:row.walletCost, upgradeFrom:row.upgradeFrom};
-    if (row.matchup) return {...purchase, ...presentMatchup(row.matchup, names, heroName)};
+      netCost:row.netCost, walletCost:row.walletCost, replacement:row.replacement, upgradeFrom:row.upgradeFrom};
+    const observed = row.buyer.matchup;
+    const matchupNote = observed && observed.lift >= 1.15 && observed.buys >= 15 ?
+      ' Против ' + heroName(observed.enemy) + ' покупали чаще · ' + observed.buys + ' из ' + observed.games + ' игр.' : '';
+    const cover = row.allyCoverage;
+    const covered = cover?.count && cover.factor <= 0.85 ?
+      ' У союзников уже есть ' + (cover.kind === 'antiheal' ? 'антихил' : 'прерывание') + ' · ' + cover.count + '.' : '';
+    const factor = row.prediction?.factor;
+    const adjustment = Number.isFinite(factor) && (factor <= 0.85 || factor >= 1.15) ?
+      ' Модель покупок ' + (factor > 1 ? '+' : '') + Math.round(100 * (factor - 1)) + '% к оценке.' : '';
+    const fit = row.buyer.reason + covered + adjustment + matchupNote + ' ';
+    if (row.matchup) {
+      const details = presentMatchup(row.matchup, names, heroName);
+      details.buyer.reason = fit + details.buyer.reason;
+      return {...purchase, ...details};
+    }
     const sources = new Set(row.helpedHeroes);
     const relevant = names.filter(name => sources.has(name));
     const hits = Array.from(new Set(relevant)).map(name => {
@@ -65,7 +83,7 @@
     const history = deathCount ? ' Учтён урон перед смертью · эпизодов ' + deathCount + '.' : '';
     const buildup = Number.isFinite(row.buildup?.seconds) ? ' Накопление успевает в ' + Math.round(row.buildup.activationShare * 100) +
       '% модельных боёв, в среднем за ' + String(row.buildup.seconds).replace('.', ',') + ' с после первого попадания.' : '';
-    return {...purchase, hits, buyer:{reason:why + history + buildup}};
+    return {...purchase, hits, buyer:{reason:fit + why + history + buildup}};
   }
 
   function format(data, selection, result) {
@@ -99,7 +117,7 @@
   engine.beginLive = function* (data, selection) {
     if (data.live?.schema !== 2) throw new Error('Incompatible fight model data');
     if (loaded !== data.live) {
-      model = modelModule.createCounterModel(data.live);
+      model = modelModule.createCounterModel({...data.live, purchases:data.purchases});
       loaded = data.live;
       yield;
     }

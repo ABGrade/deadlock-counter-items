@@ -51,7 +51,7 @@ const jsonLiteral = value => JSON.stringify(value).replaceAll('\u2028', '\\u2028
 function engineSource(functions, declarations) {
   const modelNames = Object.values(modelData).flat();
   const labels = interfaceData.map(name => declarations.get(name)).join('\n');
-  return `// Generated from the browser model by scripts/build-panorama-data.mjs.
+  return `// Generated from the fallback model by scripts/build-panorama-data.mjs.
 (function () {
   'use strict';
   ${labels}
@@ -95,13 +95,15 @@ function engineSource(functions, declarations) {
     const known = new Set(data.heroes.map(hero => hero.name));
     const own = known.has(selection.own) ? selection.own : undefined;
     const enemies = Array.from(new Set(selection.enemies || [])).filter(name => known.has(name)).slice(0, 6);
+    const ownKey = data.heroes.find(hero => hero.name === own)?.key;
+    const available = data.items.filter(item => !item.disabledOnHeroes?.includes(ownKey));
     const phases = {};
     for (const phase of requestedPhases) {
       const team = {};
       const sections = {};
       const byHero = {};
       const settings = {
-        items:data.items, enemies, own, phase, purchases:data.purchases,
+        items:available, enemies, own, phase, purchases:data.purchases,
         deliveryOverride:selection.deliveryOverride, focus:selection.focus,
       };
       for (const maxCost of budgets) {
@@ -116,13 +118,34 @@ function engineSource(functions, declarations) {
     return {own, enemies, phases};
   }
 
-  $.GetContextPanel().DeadlockCounterEngine = {phaseLabels, intentLabels, styleLabels, budgets, calculate, teamSections};
+  // Only rank the selected page. No other budgets or views are built here.
+  function liteView(data, selection, view, budget) {
+    const {recommend, recommendForHero, teamShortlist} = createModel(data);
+    const {own,enemies,minute} = selection;
+    const phase = !Number.isFinite(minute) ? 'any' : minute < 10 ? 'early' : minute < 20 ? 'mid' : 'late';
+    const ownKey = data.heroes.find(hero => hero.name === own)?.key;
+    const held = new Set(selection.ownHudItems ?? []);
+    const record = data.purchases.heroes[own];
+    const items = data.items.filter(item => {
+      if (held.has(item.key) || item.cost > budget || item.disabledOnHeroes?.includes(ownKey)) return false;
+      const sample = record?.items[item.name];
+      return !sample || record.matches < 800 || sample.count / record.matches >= .005;
+    });
+    const settings = {items,enemies,own,phase,purchases:data.purchases,maxCost:budget};
+    if (view === 'team') return {sections:{[budget]:teamSections(teamShortlist(recommend(settings),Infinity))}};
+    const byHero = {};
+    for (const enemy of enemies) byHero[enemy] = recommendForHero(settings, enemy, 4).shortlist;
+    return {byHero:{[budget]:byHero}};
+  }
+
+  $.GetContextPanel().DeadlockCounterEngine = {liteView, phaseLabels, intentLabels, styleLabels, budgets, calculate, teamSections};
 })();
 `;
 }
 
 export async function buildPanoramaData({source = root, dataDir = join(source, 'data'), output = join(root, 'mod', 'build'),
-  assetList, live = false, verifiedClient} = {}) {
+  assetList, live = false, lite = false} = {}) {
+  if (live && lite) throw Error('Choose either --live or --lite');
   const load = async file => JSON.parse(await readFile(join(dataDir, file), 'utf8'));
   const [catalog, purchaseSource, rawItems, assetText, modules] = await Promise.all([
     load('catalog.json'), load('role-purchases.json'), load('raw-items.json'),
@@ -138,27 +161,55 @@ export async function buildPanoramaData({source = root, dataDir = join(source, '
 
   const rawImages = new Map(rawItems.map(item => [item.id, item.image]));
   const items = catalog.items.filter(item => (Object.hasOwn(config.rules, item.name) || live && itemEffects(item)) && item.tier <= 4)
-    .map(({id,key,name,nameRu,category,cost,tier,image}) => ({id,key,name,nameRu,category,cost,tier,
+    .map(({id,key,name,nameRu,category,cost,tier,image,disabledOnHeroes}) => ({id,key,name,nameRu,category,cost,tier,disabledOnHeroes,
       image:stockImage(image, assets) || stockImage(rawImages.get(id), assets)}));
   const missingItems = Object.keys(config.rules).filter(name => !items.some(item => item.name === name));
   if (missingItems.length) throw new Error(`Counter items absent from the current catalog: ${missingItems.join(', ')}`);
   const heroes = catalog.heroes.map(({id,key,name,nameRu,portrait,minimap}) => ({id,key,name,nameRu,
     portrait:stockImage(portrait, assets), minimap:stockImage(minimap, assets)}));
-  const purchases = {heroes:Object.fromEntries(heroes.flatMap(({name}) => {
+  const purchases = {metadata:{phaseCutoffsMinutes:purchaseSource.metadata.phaseCutoffsMinutes,opponents:purchaseSource.metadata.opponents}, heroes:Object.fromEntries(heroes.flatMap(({name}) => {
     const record = purchaseSource.heroes[name];
     if (!record) return [];
     const itemRows = items.filter(item => Object.hasOwn(record.items, item.name))
       .map(item => [item.name, record.items[item.name]]);
-    return [[name, {matches:record.matches, items:Object.fromEntries(itemRows)}]];
+    if (live) {
+      // Sale suggestions also need turnover for inexpensive non-counter gear.
+      for (const item of catalog.items) {
+        const sample = record.items[item.name];
+        if (sample && item.cost <= 1600 && !itemRows.some(([key]) => key === item.name)) {
+          itemRows.push([item.name,{count:sample.count,sold:sample.sold}]);
+        }
+      }
+    }
+    return [[name, {matches:record.matches, opponentMatches:record.opponentMatches, items:Object.fromEntries(itemRows)}]];
   }))};
-  const {date, clientVersion:sourceClient} = catalog.metadata;
-  const clientVersion = verifiedClient ?? sourceClient;
+  const light = lite ? {ownOnly:true, catalog:{items:catalog.items.map(({key,tier,category,disabledOnHeroes}) =>
+    ({key,tier,category,disabledOnHeroes}))}} : undefined;
+  if (lite) {
+    delete purchases.metadata.opponents;
+    for (const record of Object.values(purchases.heroes)) {
+      delete record.opponentMatches;
+      for (const [name,{count,early,mid,late,meanMinute}] of Object.entries(record.items)) {
+        record.items[name] = {count,early,mid,late,meanMinute};
+      }
+    }
+  }
+  const {date,clientVersion} = catalog.metadata;
   const {from, through, rank} = purchaseSource.metadata;
   const dynamic = live ? liveModelData(catalog, await load('hero-dossiers.json'), rawItems) : undefined;
+  if (dynamic) {
+    try {
+      const {parity, ...model} = await load('purchase-model.json');
+      if (model.client === catalog.metadata.clientVersion) dynamic.purchaseModel = model;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    if (!dynamic.purchaseModel) console.warn('No purchase model for this catalog, using simulation and purchase counts.');
+  }
   const metadata = {date, clientVersion, purchases:{from, through, rank},
-    dataVersion:createHash('sha256').update(JSON.stringify({date,clientVersion,from,through,rank,config,heroes,items,purchases,dynamic}))
+    dataVersion:createHash('sha256').update(JSON.stringify({date,clientVersion,from,through,rank,config,heroes,items,purchases,dynamic,light}))
       .digest('hex').slice(0, 12)};
-  const data = {schema:1, metadata, heroes, items, purchases, live:dynamic, ...config};
+  const data = {schema:1, metadata, heroes, items, purchases, live:dynamic, lite:light, ...config};
   const files = {
     engine:join(output, 'engine', scriptDirectory, 'engine.js'),
     data:join(output, 'data', scriptDirectory, 'data.js'),

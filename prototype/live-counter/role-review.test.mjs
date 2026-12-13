@@ -36,7 +36,7 @@ test('role review preserves the original ranks and values lost damage by the buy
 });
 
 test('equal simulated gains favor the smaller investment and an upgrade using a held slot', () => {
-  const before = {alive:true, health:600, maxHealth:1000, damageDealt:400, healingDenied:0, allyHealth:1000, actionBlockedSeconds:0};
+  const before = {alive:true, health:600, maxHealth:1000, damageDealt:400, damageTaken:400, healingDenied:0, allyHealth:1000, actionBlockedSeconds:0};
   const after = {...before, health:800, actions:[]};
   const team = [
     {key:'upgrade', name:'Upgrade', netCost:3200, upgradeFrom:['Component']},
@@ -74,6 +74,47 @@ test('a lifesaving Shift still carries an action lock cost', () => {
   assert.ok(row.components.survival > 0);
   assert.ok(row.components.actionUptime < 0);
   assert.equal(row.evidence.meanActionBlockedDelta, 4);
+});
+
+test('Colossus counts only the part of its active window before death', () => {
+  const result = analyze({own:{hero:'Haze', maxHealth:1000, reaction:{median:.05, sigma:.01, anticipation:0}},
+    enemies:[{hero:'Bebop', slot:'bebop'}], candidates:['Colossus'],
+    scenarios:[{id:'early-death', duration:10, probability:1, events:[
+      {time:2, kind:'attack', source:'bebop', channel:'spirit', damage:2000, burst:true, cueLead:.3, cueReliability:1},
+    ]}]});
+  const {before, after} = result.review.items[0].outcomes[0];
+  const active = after.actions.find(action => action.type === 'activate' && action.item === 'upgrade_colossus');
+  const {evidence} = item(reviewRoleFit(result), 'Colossus');
+  assert.equal(after.alive, false);
+  assert.equal(active.until - active.time, 7);
+  assert.equal(evidence.meanActiveSeconds, 2 - active.time);
+  assert.equal(evidence.meanDamageTakenDelta, after.damageTaken - before.damageTaken);
+});
+
+test('a Spirit Shielding barrier counts until it is spent', () => {
+  const result = analyze({own:{hero:'Haze', maxHealth:2000}, enemies:[{hero:'Bebop', slot:'bebop'}], candidates:['Spirit Shielding'],
+    scenarios:[{id:'spent-barrier', duration:10, probability:1, events:[
+      {time:1, kind:'attack', source:'bebop', channel:'spirit', damage:300},
+      {time:2, kind:'attack', source:'bebop', channel:'spirit', damage:900},
+    ]}]});
+  const {after} = result.review.items[0].outcomes[0];
+  assert.equal(after.alive, true);
+  assert.ok(after.actions.some(action => action.type === 'barrier-absorb'));
+  const {evidence} = item(reviewRoleFit(result), 'Spirit Shielding');
+  assert.equal(evidence.activationShare, 1);
+  assert.equal(evidence.meanActiveSeconds, 1);
+});
+
+test('Counterspell measures the parry window until a spell consumes it', () => {
+  const result = analyze({own:{hero:'Haze', maxHealth:1000, reaction:{median:.4, sigma:.01, anticipation:0}},
+    enemies:[{hero:'Bebop', slot:'bebop'}], candidates:['Counterspell'],
+    scenarios:[{id:'one-spell', duration:5, probability:1, events:[
+      {time:2, kind:'attack', source:'bebop', channel:'spirit', damage:400, cueLead:.5, cueReliability:1, parryable:true},
+    ]}]});
+  const {after} = result.review.items[0].outcomes[0];
+  const attempt = after.actions.find(action => action.type === 'parry-attempt');
+  assert.ok(after.actions.some(action => action.type === 'parry-block'));
+  assert.equal(item(reviewRoleFit(result), 'Counterspell').evidence.meanActiveSeconds, 2 - attempt.time);
 });
 
 test('unused health above the baseline pool does not create role utility in an idle fight', () => {
