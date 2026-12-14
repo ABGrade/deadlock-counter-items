@@ -1,5 +1,5 @@
 import { profiles, russianAliases } from '../../profiles.mjs';
-import { purchaseContext, predictPurchase, featureNames } from './predict.mjs';
+import { purchaseContext, predictPurchase, featureNames, timingFit, defaultBudget, fullAdjustment } from './predict.mjs';
 import { inferRole, createBuyerFit } from './buyer.mjs';
 import { buildThreats, generateScenariosIncrementally, offensiveStats, investmentBonuses } from './threats.mjs';
 import { baseItemEffect, itemEffects, MODEL_COVERAGE, compareKeys } from './mechanics.mjs';
@@ -27,7 +27,8 @@ export function scoreScenarios(scenarios) {
     sum + probability * importance * (candidate - baseline), 0));
 }
 
-export function createCounterModel({catalog, baseHeroes, components, purchases, purchaseModel}) {
+export function createCounterModel({catalog, baseHeroes, components, purchases, purchaseModel, fullTiming}) {
+  const timeline = fullTiming?.schema === 1 && fullTiming.client === catalog.metadata.clientVersion ? fullTiming : null;
   const compatible = purchaseModel?.client === catalog.metadata.clientVersion &&
     purchaseModel?.stats?.features?.join(',') === featureNames.join(',');
   const buyerFit = createBuyerFit(purchases);
@@ -535,12 +536,14 @@ export function createCounterModel({catalog, baseHeroes, components, purchases, 
       controlSeconds, actionBlockedSeconds, healing, healingDenied, allyHealth, actions, buildup};
   }
 
-  function purchaseRow(item, mode, confidence, combatScore) {
+  function purchaseRow(item, mode, confidence, combatScore, survivalGain=0) {
+    const prediction = fullAdjustment(mode.prediction,survivalGain);
     const buyer = mode.buyer;
-    const scoreExact = clampPoints(combatScore * buyer.factor * (mode.prediction?.factor ?? 1) * (mode.allyCoverage?.factor ?? 1));
+    const scoreExact = clampPoints(combatScore * buyer.factor * (prediction?.factor ?? 1) * (mode.allyCoverage?.factor ?? 1)
+      * (mode.history?.timing ?? 1) * (mode.history?.sequence ?? 1));
     return {
       key:item.key, name:item.name, nameRu:item.nameRu, cost:item.cost, netCost:mode.netCost,
-      prediction:mode.prediction, allyCoverage:mode.allyCoverage,
+      history:mode.history, prediction, allyCoverage:mode.allyCoverage,
       score:Math.round(scoreExact), scoreExact, combatScore, buyer, walletCost:mode.walletCost, usesReserve:mode.usesReserve,
       status:mode.status, upgradeFrom:mode.consumed, replacement:mode.replacement, confidence,
     };
@@ -593,7 +596,7 @@ export function createCounterModel({catalog, baseHeroes, components, purchases, 
     const actions = [...successfulActions.values()].sort((a, b) => b.weight - a.weight).slice(0, 4)
       .map(({type, source, weight, ability}) => ({type, source, ability, hero: eventSources.get(source), expectedCount: rounds(weight, 3)}));
     return {
-      ...purchaseRow(item, mode, confidence, scoreExact),
+      ...purchaseRow(item, mode, confidence, scoreExact, rounds(survivalGain * 100)),
       net, survivalGain: rounds(survivalGain * 100), positiveProbability, actions,
       helpedHeroes: [...helpedHeroes],
       ...(watchesBuildup ? {buildup:{
@@ -642,6 +645,7 @@ export function createCounterModel({catalog, baseHeroes, components, purchases, 
     const eventSources = new Map(threats.map(enemy => [enemy.source, enemy.hero]));
     for (const item of candidates.filter(item => !own.itemEntries.some(entry => entry.key === item.key))) {
       const mode = purchase(item, own);
+      if (timeline && (confidence === 'synthetic' || modelEffects.get(item.key)?.defense?.kind === 'death-immunity')) mode.history = timingFit(timeline,own,threatModel.minute,item);
       if (context) mode.prediction = predictPurchase(purchaseModel,context,item,mode);
       mode.allyCoverage = coverage[responseKind(item)];
       const effect = modelEffects.get(item.key);
@@ -726,6 +730,8 @@ export function createCounterModel({catalog, baseHeroes, components, purchases, 
     const byBudget = Object.fromEntries(snapshot.budgets.map(budget => [budget, {
       team: usable(team, budget, teamLimit, false), buyNow: usable(team, budget, 10, true),
     }]));
+    const planned = defaultBudget(own,snapshot.minute);
+    const autoBudget = snapshot.budgets.find(b => b >= planned && byBudget[b].team.length) ?? 6400;
     const byHero = enemies.map((enemy, index) => {
       const conditioned = heroViews[index];
       // Generated fights use their primary opponent. Manual combos retain each
@@ -743,7 +749,7 @@ export function createCounterModel({catalog, baseHeroes, components, purchases, 
       coverage: {items: supported.map(item => item.name), rules: MODEL_COVERAGE},
       missing: {unsupported, unknownOwn, enemyItems: enemies.filter(enemy => enemy.unknownItems.length)
         .map(enemy => ({slot: enemy.slot, items: enemy.unknownItems}))},
-      team, byBudget, byHero,
+      team, byBudget, byHero, autoBudget,
     };
     if (includeTelemetry) {
       const scoreRows = rows => rows.map(row => [

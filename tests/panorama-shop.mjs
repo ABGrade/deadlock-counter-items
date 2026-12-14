@@ -77,7 +77,7 @@ function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = f
       input = snapshot;
       for (let step = 0; step < (snapshot.modelYieldsFixture ?? 1); step += 1) yield;
       if (snapshot.failedModelFixture) throw new RangeError('Fixture runtime failure');
-      return {...batch, diagnostic:{scenarioCount:12,
+      return {...batch, autoBudget:snapshot.autoBudget, diagnostic:{scenarioCount:12,
         partialInventories:(snapshot.enemyLoadouts ?? []).filter(entry => entry?.items.length).length,
         deathHistory:{count:snapshot.deaths?.length ?? 0}}};
     };
@@ -124,7 +124,7 @@ function fixture(snapshot, items = [], itemAdapter, withLayout = false, live = f
     backgroundDelay:() => backgroundDelay};
 }
 
-test('a countdown HUD warms the cache before shop opening and age or wallet changes do not restart it', () => {
+test('a warm HUD uses coarse time in combat and refreshes the exact minute on opening', () => {
   const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:0,
     diagnostic:{phase:'countdown'}, enemyLoadouts:[{items:['upgrade_metal_skin'], inventory:'partial', ageSeconds:0}]};
   let stockReads = 0;
@@ -149,13 +149,15 @@ test('a countdown HUD warms the cache before shop opening and age or wallet chan
   assert.equal(reads(), 3);
   assert.equal(stockReads, 1);
   assert.equal(background.size, 1);
-  assert.equal(scheduled.size, 0);
+  assert.equal(scheduled.size, 1);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(calls(), 2);
   snapshot.minute = 5;
   runScheduled(background);
   assert.deepEqual(cards(), ['Ready']);
   assert.equal(root.FindChildrenWithClassTraverse('DCEvidence').length, 0);
   while (scheduled.size) runScheduled(scheduled);
-  assert.equal(calls(), 2);
+  assert.equal(calls(), 3);
 });
 
 test('a late HUD gets a bounded early retry before the ordinary background interval', () => {
@@ -181,7 +183,7 @@ test('a late HUD gets a bounded early retry before the ordinary background inter
 
 test('pending work drops on identity changes and never renders another match or hero', () => {
   const snapshot = {ready:true, training:true, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13,
-    modelYieldsFixture:14};
+    modelYieldsFixture:60};
   const {shop, root, background, scheduled, calls, input} = fixture(snapshot,
     [{name:'Prior', cost:1600, hits:[]}], undefined, false, true);
   assert.equal(background.size, 1);
@@ -557,7 +559,7 @@ test('a finishing ability without a portrait leaves time to capture the attacker
 
 test('the model yields between frames and finishes the same calculation after the shop closes', () => {
   const snapshot = {ready:true, training:false, own:'Haze', enemies:['Mina'], key:'match', matchEpoch:1, minute:13,
-    modelYieldsFixture:14};
+    modelYieldsFixture:60};
   const item = {name:'Test', cost:3200, hits:[], liveScore:27};
   const {shop, root, calls, scheduled, messages} = fixture(snapshot, [item], undefined, false, true);
   const app = shop.DeadlockCounterApp;
@@ -1185,4 +1187,170 @@ test('Lite stays idle through ordinary shop use and caches only requested pages'
   shop.DeadlockCounterApp.open();
   assert.equal(calls(),2);
   assert.equal(background.size,0);
+});
+
+test('Full retains a manual budget during refresh, restores automatic limits on reopening, and ignores small wallet changes', () => {
+  const snapshot = {own:'Mina', enemies:['Haze'], ready:true, matchEpoch:1, minute:7, autoBudget:1600};
+  let souls = 900;
+  const adapter = {ownedLoadout:()=>({items:[], souls}), hideTooltip() {}, restoreCards:()=>[]};
+  const {shop, root, calls, scheduled, background} = fixture(snapshot,[],adapter,false,true);
+  function open() {
+    setNativeShopOpen(shop,true);
+    shop.DeadlockCounterApp.open();
+    while (scheduled.size) runScheduled(scheduled);
+  }
+  open();
+  const buttons = root.FindChildrenWithClassTraverse('DCControlRow')[1].children;
+  assert.ok(buttons[0].BHasClass('DCSelected'));
+  buttons[2].events.onactivate();
+  souls = 1600;
+  runScheduled(background);
+  assert.equal(scheduled.size,0);
+  souls = 1601;
+  snapshot.autoBudget = 3200;
+  runScheduled(background);
+  while (scheduled.size) runScheduled(scheduled);
+  assert.equal(calls(),2);
+  assert.ok(buttons[2].BHasClass('DCSelected'));
+  setNativeShopOpen(shop,false);
+  open();
+  assert.equal(calls(),2);
+  assert.ok(buttons[1].BHasClass('DCSelected'));
+  setNativeShopOpen(shop,false);
+  souls = 3400;
+  snapshot.autoBudget = 6400;
+  open();
+  assert.equal(calls(),3);
+  assert.ok(buttons[2].BHasClass('DCSelected'));
+});
+
+test('Full merges native purchases including build-only cards just after closing without periodic polling', () => {
+  const snapshot = {own:'Graves', enemies:['Haze'], ready:true, matchEpoch:3, minute:22, ownHudItems:[]};
+  const adapter = {};
+  const {shop, scheduled, background, calls, input} = fixture(snapshot,[],adapter,false,true);
+  const cardList = new Panel(shop);
+  const rootFind = shop.FindChildTraverse;
+  shop.FindChildTraverse = id=>id==='ShopModsSelectedBuild' ? cardList : rootFind(id);
+  const gear=[{name:'Extra Spirit',key:'upgrade_improved_spirit'},{name:'Leech',key:'upgrade_damage_recycler'}];
+  shop.DeadlockCounterData.live.catalog={items:gear};
+  const cards = gear.map(item=>{
+    const card = new Panel(cardList);
+    card.paneltype='CitadelShopMod';
+    const name = new Panel(card);
+    name.AddClass('modName');
+    name.text=item.name;
+    return card;
+  });
+  const source = readFileSync(new URL('../mod/panorama/scripts/deadlock_counter/items.js',import.meta.url),'utf8');
+  let subscriptions=0;
+  runInNewContext(source,{$:{GetContextPanel:()=>shop,RegisterEventHandler:(key,card,cb)=>{
+    subscriptions++;
+    card.events[key]=cb;
+  }}});
+  Object.assign(adapter,shop.DeadlockCounterItems);
+  const flush=()=>{while(scheduled.size)runScheduled(scheduled);};
+  setNativeShopOpen(shop,true);
+  flush();
+  cards[0].AddClass('canAffordMod');
+  cards[0].events.StyleClassesChanged();
+  assert.equal(scheduled.size,0);
+  cards[0].AddClass('owned');
+  cards[0].events.StyleClassesChanged();
+  cards[1].AddClass('owned');
+  cards[1].events.StyleClassesChanged();
+  setNativeShopOpen(shop,false);
+  assert.equal(scheduled.size,1);
+  flush();
+  assert.equal(calls(),2);
+  assert.deepEqual(Array.from(input().ownLoadout.items),gear.map(i=>i.key).sort());
+  setNativeShopOpen(shop,true);
+  flush();
+  assert.equal(subscriptions,2);
+  assert.equal(calls(),2);
+  setNativeShopOpen(shop,false);
+  flush();
+  assert.equal(background.size,1);
+  assert.equal(calls(),2);
+});
+
+test('Full reads a late build on tab entry and reschedules the final sample after closing', () => {
+  const snapshot = {own:'Mina', enemies:['Haze'], ready:true, matchEpoch:1, minute:17};
+  let owned = [], watches = 0, notify;
+  const adapter = {ownedLoadout:()=>({items:owned}), hideTooltip() {}, restoreCards:()=>[],
+    watchOwnership(callback) { watches++; notify=callback; }};
+  const {shop, scheduled, input, calls} = fixture(snapshot,[],adapter,false,true);
+  const flush=()=>{while(scheduled.size)runScheduled(scheduled);};
+  setNativeShopOpen(shop,true);
+  flush();
+  owned=['upgrade_decay'];
+  shop.DeadlockCounterApp.open();
+  flush();
+  assert.equal(watches,2);
+  assert.deepEqual(Array.from(input().ownLoadout.items),owned);
+  notify();
+  const first=[...scheduled.keys()][0];
+  setNativeShopOpen(shop,false);
+  assert.equal(scheduled.has(first),false);
+  assert.equal(scheduled.size,1);
+  owned.push('upgrade_metal_skin');
+  flush();
+  assert.deepEqual(Array.from(input().ownLoadout.items),owned);
+  assert.equal(calls(),3);
+});
+
+test('Full measures completed work separately from the gaps between slices', () => {
+  const snapshot={own:'Mina',enemies:['Haze'],ready:true,matchEpoch:1,minute:12,modelYieldsFixture:100};
+  let metrics;
+  const telemetry={observe(){},calculated(_snapshot,_result,_failure,timing){metrics=timing;}};
+  const {shop,scheduled}=fixture(snapshot,[],null,false,true,null,false,telemetry);
+  setNativeShopOpen(shop,true);
+  while(scheduled.size)runScheduled(scheduled);
+  assert.equal(metrics.origin,'shop');
+  assert.equal(metrics.steps,101);
+  assert.ok(metrics.slices>=3);
+  assert.ok(metrics.maxSliceMs<=metrics.workMs);
+  assert.equal(metrics.elapsedMs,metrics.workMs+metrics.waitMs);
+  assert.equal(metrics.startedOpen,true);
+  assert.equal(metrics.endedOpen,true);
+});
+
+test('tab latency excludes stale cards, distinguishes cancellation and reports warm cache hits', () => {
+  const snapshot={own:'Mina',enemies:['Haze'],ready:true,matchEpoch:1,minute:12};
+  let id=0;
+  const tabs=[];
+  const telemetry={observe(){},calculated(){return ++id;},displayed(){},
+    tab(_snapshot,outcome,ms,calc){assert.ok(ms>=0);tabs.push([outcome,calc]);}};
+  const {shop,scheduled}=fixture(snapshot,[],null,false,true,null,false,telemetry);
+  const app=shop.DeadlockCounterApp;
+  setNativeShopOpen(shop,true);
+  app.open();
+  app.close();
+  assert.deepEqual(tabs,[['closed',null]]);
+  while(scheduled.size)runScheduled(scheduled);
+  app.open();
+  assert.deepEqual(tabs.at(-1),['ready',1]);
+  setNativeShopOpen(shop,false);
+  snapshot.minute++;
+  setNativeShopOpen(shop,true);
+  app.open();
+  assert.equal(tabs.length,2);
+  while(scheduled.size)runScheduled(scheduled);
+  assert.deepEqual(tabs.at(-1),['ready',2]);
+});
+
+test('a tab read ahead of the ownership timer timestamps the first new item once', () => {
+  const snapshot={own:'Mina',enemies:['Haze'],ready:true,matchEpoch:1,minute:12};
+  let notify;
+  const samples=[],items=[];
+  const adapter={watchOwnership(cb){notify=cb;},ownedLoadout:()=>({items}),restoreCards:()=>[],hideTooltip(){}};
+  const telemetry={observe(s){samples.push(s.ownershipReadMs);},calculated(){},displayed(){}};
+  const {shop,scheduled}=fixture(snapshot,[],adapter,false,true,null,false,telemetry);
+  setNativeShopOpen(shop,true);
+  while(scheduled.size)runScheduled(scheduled);
+  notify();
+  items.push('upgrade_decay');
+  shop.DeadlockCounterApp.open();
+  while(scheduled.size)runScheduled(scheduled);
+  assert.equal(samples.filter(Number.isFinite).length,1);
+  assert.ok(samples[1]>=0);
 });

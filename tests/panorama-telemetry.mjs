@@ -31,10 +31,12 @@ function exercise(lite=false) {
   snapshot.matchSecond = 131;
   snapshot.enemyLoadouts = [{items:['upgrade_test'],inventory:'partial',ageSeconds:0}];
   snapshot.ownLoadout = {items:[],inventory:'known',souls:300};
+  if (!lite) snapshot.ownershipReadMs=126;
   trace.observe(snapshot,'shop');
   const result = {telemetry:{team:[['upgrade_test',45,44.678,1600,'available'],['upgrade_zero',0,0,3200,'available']],
     bySlot:[[['upgrade_test',49,49,1600,'available']]]}};
-  const id = trace.calculated(snapshot,result);
+  const id = trace.calculated(snapshot,result,null,lite ? undefined : {elapsedMs:240,startedOpen:true,endedOpen:true});
+  trace.tab(snapshot,'ready',250,id);
   const cards = [['best',[{key:'upgrade_test',liveScore:45}]]];
   trace.displayed(snapshot,id,'team',6400,cards);
   trace.displayed(snapshot,id,'team',6400,cards);
@@ -56,6 +58,8 @@ test('records observed inventories, all scores and chosen cards without repeatin
   assert.deepEqual(records.map(row => row.seq),records.map((_,index) => index + 1));
   assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.match),[1,2]);
   assert.equal(records.find(row => row.event === 'match_end').second,145);
+  assert.equal(records.find(row=>row.event==='tab').elapsedMs,250);
+  assert.equal(records.find(row=>row.event==='calculation').timing.elapsedMs,240);
   assert.deepEqual(records.find(row => row.event === 'lineup').allies,['Haze']);
   const inventories = records.filter(row => row.event === 'inventory' && row.slot === '1');
   assert.deepEqual(inventories.map(row => row.items),[null,['upgrade_test']]);
@@ -88,7 +92,7 @@ test('a same-match replay preserves calculation IDs and records the model input 
   assert.equal(trace.calculated(snapshot,{}),2);
   while (pending.length) pending.shift()();
   const records = lines.map(line => JSON.parse(line.slice(marker.length)));
-  assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.build),['0.7.0-test']);
+  assert.deepEqual(records.filter(row => row.event === 'match_start').map(row => row.build),['0.8.2-test']);
   assert.equal(records.some(row => row.event === 'match_end'),false);
   const calculation = records.find(row => row.event === 'calculation');
   assert.equal(calculation.minute,1.75);
@@ -116,6 +120,12 @@ test('the Windows recorder writes Panorama events into one JSONL per match', {sk
     const recorder = join(folder,'collect-counter-items.ps1');
     copyFileSync(fileURLToPath(new URL('../scripts/collect-counter-items.ps1',import.meta.url)),recorder);
     execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',recorder,'-Log',log,'-Once']);
+    const measure = join(folder,'Measure-Counter-Items.ps1');
+    copyFileSync(fileURLToPath(new URL('../scripts/Measure-Counter-Items.ps1',import.meta.url)),measure);
+    const summary=execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',measure],{encoding:'utf8'});
+    assert.match(summary,/n=1.*250.*p95 250/);
+    assert.match(summary,/n=1.*126.*p95 126/);
+    assert.match(summary,/n=1.*240.*p95 240/);
     const files = readdirSync(output).sort();
     assert.equal(files.length,2);
     files.forEach((file,index) => {
@@ -133,6 +143,7 @@ test('Lite labels every event, including display events after a late collector s
   const {records}=exercise(true);
   assert.ok(records.every(row=>row.variant==='Lite'));
   assert.ok(records.some(row=>row.event==='display'));
+  assert.ok(!records.some(row=>row.event==='tab'));
   assert.equal(records.find(row=>row.event==='calculation').mode,'lite');
   assert.equal(records[0].build,'Lite-6913');
 });

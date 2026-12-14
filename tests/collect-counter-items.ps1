@@ -35,6 +35,7 @@ function Wait-ForSequence([int]$match, [int]$sequence) {
 
 $partial = New-Line 1 4
 $initial = @(
+    (New-Line 1 0 'match_start'),
     ('x' * 2MB),
     (New-Line 1 1 'match_start'),
     ('other log source ' + (New-Line 1 101)),
@@ -49,7 +50,7 @@ $initial = @(
 
 & $recorder -Log $inputPath -Output $outputPath -Once
 & $recorder -Log $inputPath -Output $outputPath -Once
-Assert-Sequences 1 '1,3'
+Assert-Sequences 1 '0,1,3'
 Assert-Sequences 2 '2'
 if (@(Get-ChildItem -LiteralPath $outputPath -File).Count -ne 2) { throw 'Unexpected output files.' }
 
@@ -57,13 +58,13 @@ try {
     & $recorder -Log $inputPath -Output $outputPath -PollSeconds 1 -Start
     [IO.File]::AppendAllText($inputPath, "}`n$(New-Line 1 5 'display')`n", $encoding)
     Wait-ForSequence 1 5
-    Assert-Sequences 1 '1,3,4,5'
+    Assert-Sequences 1 '0,1,3,4,5'
 
     $oldLength = [IO.FileInfo]::new($inputPath).Length
     $rotated = ('y' * $oldLength) + "`n$(New-Line 1 5 'display')`n$(New-Line 3 6 'match_start')`n"
     [IO.File]::WriteAllText($inputPath, $rotated, $encoding)
     Wait-ForSequence 3 6
-    Assert-Sequences 1 '1,3,4,5'
+    Assert-Sequences 1 '0,1,3,4,5'
     Assert-Sequences 3 '6'
 
     [IO.File]::WriteAllText($inputPath, "$(New-Line 3 7 'death')`n", $encoding)

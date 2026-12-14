@@ -117,7 +117,7 @@ test('visible innate armor changes enemy resistance, while active-only armor sta
 });
 
 test('a late purchase with higher exact benefit survives the rounded-score price tie', () => {
-  const result = analyzeMatch({own:{hero:'Wraith'},enemies:[{hero:'Haze'}],minute:25,scenarioCount:12,
+  const result = analyzeMatch({own:{hero:'Wraith'},enemies:[{hero:'Haze'}],minute:24,scenarioCount:12,
     candidates:['Bullet Resilience','Plated Armor']});
   const [first, second] = result.byBudget[6400].team;
   assert.equal(first.score,second.score);

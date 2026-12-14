@@ -35,6 +35,33 @@
 
   var calculation = null;
   var openingRefresh = null;
+  var purchaseRefresh = null;
+  var manualBudget = false;
+  function applyBudget(result) {
+    if (!manualBudget && [1600,3200,6400].includes(result?.autoBudget)) state.budget = result.autoBudget;
+  }
+
+  var ownershipSignal = null;
+  function ownershipChanged() {
+    if (ownershipSignal === null) ownershipSignal = Date.now();
+    refreshPurchase();
+  }
+
+  function refreshPurchase(finalSample) {
+    if (!data?.live || !engine?.beginLive || !roster) return;
+    if (purchaseRefresh !== null) {
+      if (!finalSample) return;
+      $.CancelScheduled(purchaseRefresh);
+    }
+    // Components and the resulting upgrade often change in the same frame.
+    // Read once after the stock panels settle, even if the shop just closed.
+    purchaseRefresh = $.Schedule(.12, function () {
+      purchaseRefresh = null;
+      var signal = ownershipSignal;
+      ownershipSignal = null;
+      if (shop.IsValid() && !shop.BHasClass('gEditingBuilds')) readRecommendations('purchase', signal);
+    });
+  }
   var backgroundRefresh = null;
   var backgroundDelay;
   var retryEpoch;
@@ -46,6 +73,13 @@
   var panels;
   var shopOpen = false;
   var pendingOpen = null;
+  var tabRequested = null;
+  function finishTab(outcome) {
+    if (tabRequested === null) return;
+    var elapsed = Date.now() - tabRequested;
+    tabRequested = null;
+    telemetry?.tab?.(state.snapshot, outcome, elapsed, state.traceCalculation);
+  }
   var preparedCatalog = false;
   var stockPointerState = null;
   var anchor;
@@ -100,6 +134,7 @@
     var selectors = panel('Panel', root, 'DCSelectors');
     var view = controls(selectors, views, function (key) { state.view = key; render(); });
     var budget = controls(selectors, {1600:'До 1 600', 3200:'До 3 200', 6400:'До 6 400'}, function (key) {
+      if (data?.live) manualBudget = true;
       state.budget = Number(key);
       render();
     });
@@ -172,7 +207,10 @@
     var outcome = items.activate(item);
     logDiagnostic('item', {key:item.key, activation:outcome, detail:items.diagnostic()});
     panels.status.AddClass('DCHidden');
-    if (outcome === 'sent') return;
+    if (outcome === 'sent') {
+      if (items.ownedLoadout) refreshPurchase();
+      return;
+    }
     var failure = 'Не удалось выбрать предмет. Открой его в обычном каталоге.';
     if (outcome === 'missing' && items.openInCatalog(item, function (card) {
       logDiagnostic('item', {key:item.key, fallback:card ? 'focused' : 'missing'});
@@ -352,6 +390,7 @@
         telemetry?.displayed(snapshot, state.traceCalculation, state.view, state.budget, snapshot.enemies.map(
           (hero, index) => [String(index + 1),bySlot?.[index] ?? byHero[hero] ?? []]));
       }
+      if (!calculation) finishTab(state.fallback ? 'fallback' : 'ready');
       for (var start = 0; start < mountResults.length; start += 8) {
         logDiagnostic('cards', {view:state.view, budget:state.budget, offset:start, cards:mountResults.slice(start, start + 8)});
       }
@@ -366,6 +405,8 @@
   function resetRecommendations() {
     cancelCalculation();
     state.contextKey = null;
+    state.walletBand = 0;
+    state.cacheMinute = null;
     state.resultKey = null;
     state.result = null;
     state.traceCalculation = null;
@@ -376,18 +417,20 @@
     return shop.BHasClass('gShopOpen');
   }
 
-  function beginCalculation(snapshot, key) {
+  function beginCalculation(snapshot, key, origin, readStart) {
     cancelCalculation();
-    var job = {key:key, work:engine.beginLive(data, snapshot), timer:null, started:Date.now(), maxSlice:0, steps:0};
+    var job = {key:key, work:engine.beginLive(data, snapshot), timer:null, started:Date.now(), startedOpen:nativeShopOpen(), maxSlice:0, steps:0, slices:0, workMs:0};
     calculation = job;
     function scheduleSlice() {
-      job.timer = $.Schedule(nativeShopOpen() ? .01 : .02, slice);
+      job.timer = $.Schedule(nativeShopOpen() ? .001 : .02, slice);
     }
     function slice() {
       if (calculation !== job || !shop.IsValid()) return;
       job.timer = null;
       var start = Date.now();
-      var budget = nativeShopOpen() ? 3 : 2;
+      var opened = nativeShopOpen();
+      var budget = opened ? 3 : 2;
+      var limit = opened ? 48 : 12;
       var failure = null;
       try {
         var step;
@@ -395,18 +438,26 @@
         do {
           step = job.work.next();
           count += 1;
-        } while (!step.done && count < 12 && Date.now() - start < budget);
-        job.maxSlice = Math.max(job.maxSlice, Date.now() - start);
+        } while (!step.done && count < limit && Date.now() - start < budget);
+        var duration = Date.now() - start;
+        job.maxSlice = Math.max(job.maxSlice, duration);
+        job.workMs += duration;
+        job.slices++;
         job.steps += count;
         if (!step.done) {
           scheduleSlice();
           return;
         }
         state.result = step.value;
+        applyBudget(step.value);
         state.fallback = false;
-        logDiagnostic('model', {mode:'next-fight', elapsedMs:Date.now() - job.started, finishedBeforeShop:!nativeShopOpen(),
-          maxSliceMs:job.maxSlice, steps:job.steps, stockInventory:snapshot.diagnostic && snapshot.diagnostic.inventory,
-          ...step.value.diagnostic});
+        var elapsed = Date.now() - job.started;
+        var timing = {origin, startedOpen:job.startedOpen, endedOpen:nativeShopOpen(),
+          readMs:job.started - readStart, ownershipReadMs:snapshot.ownershipReadMs,
+          elapsedMs:elapsed, workMs:job.workMs, waitMs:elapsed - job.workMs,
+          slices:job.slices, maxSliceMs:job.maxSlice, steps:job.steps};
+        logDiagnostic('model', {mode:'next-fight', ...timing, finishedBeforeShop:!timing.endedOpen,
+          stockInventory:snapshot.diagnostic && snapshot.diagnostic.inventory, ...step.value.diagnostic});
       } catch (error) {
         failure = String(error);
         state.fallback = true;
@@ -414,7 +465,7 @@
         state.result = engine.calculate(data, snapshot, ['any']);
       }
       state.resultKey = key;
-      state.traceCalculation = telemetry?.calculated(snapshot, state.result, failure);
+      state.traceCalculation = telemetry?.calculated(snapshot, state.result, failure, timing);
       calculation = null;
       if (shopOpen) render();
     }
@@ -426,9 +477,11 @@
     if (typeof $.Msg !== 'function' || (kind !== 'model' && diagnostics.size >= 64)) return;
     var entry = JSON.stringify(fields);
     var key = kind + ' ' + entry;
-    if (diagnostics.has(key)) return;
-    diagnostics.add(key);
-    $.Msg((data && data.live ? '[CounterItems 0.7] ' : '[CounterItems 0.3] ') + key);
+    if (kind !== 'model') {
+      if (diagnostics.has(key)) return;
+      diagnostics.add(key);
+    }
+    $.Msg((data && data.live ? '[CounterItems 0.8.2] ' : '[CounterItems 0.3] ') + key);
   }
 
   function restoreStock(reason) {
@@ -635,7 +688,7 @@
     });
   }
 
-  function readOwnLoadout(snapshot) {
+  function readOwnLoadout(snapshot, origin) {
     var {matchEpoch, training, own} = snapshot;
     var phase = snapshot.diagnostic?.phase;
     var cached = state.ownInventory;
@@ -643,7 +696,7 @@
         phase === 'draft' || phase === 'postgame')) state.ownInventory = cached = null;
     if (!snapshot.ready || !own) return null;
 
-    var stock = nativeShopOpen() && !shop.BHasClass('gEditingBuilds') && phase !== 'respawn'
+    var stock = (nativeShopOpen() || origin === 'purchase' && cached) && !shop.BHasClass('gEditingBuilds') && phase !== 'respawn'
       ? items?.ownedLoadout?.() : null;
     var hudItems = snapshot.ownHudItems || [];
     var stockItems = stock?.items || [];
@@ -694,7 +747,8 @@
     return personal;
   }
 
-  function readRecommendations(origin) {
+  function readRecommendations(origin, signal) {
+    var readStart = Date.now();
     if (!roster || !engine || data.schema !== 1) {
       logDiagnostic('startup', {data:!!data, schema:data && data.schema, engine:!!engine, roster:!!roster});
       if (shopOpen) render();
@@ -713,11 +767,21 @@
       if (shopOpen) render();
       return snapshot;
     }
-    var personal = readOwnLoadout(snapshot);
+    var before = state.ownInventory;
+    var personal = readOwnLoadout(snapshot, origin);
+    signal = signal ?? ownershipSignal;
+    if (signal != null && before && before.matchEpoch === snapshot.matchEpoch && before.own === snapshot.own &&
+        personal?.some(key => !before.items.includes(key))) {
+      snapshot.ownershipReadMs = Date.now() - signal;
+      ownershipSignal = null;
+    }
     var context = snapshot.ready && snapshot.own && snapshot.enemies.length
       ? JSON.stringify([snapshot.matchEpoch, snapshot.training, snapshot.own, snapshot.enemies]) : null;
     var sameContext = state.contextKey === context;
-    if (!sameContext) resetRecommendations();
+    if (!sameContext) {
+      if (state.contextKey && shopOpen) finishTab('changed');
+      resetRecommendations();
+    }
     state.contextKey = context;
     if (context === null) {
       telemetry?.observe(snapshot,origin);
@@ -737,23 +801,39 @@
     // Keep the five-minute progression cache, but invalidate at the actual
     // purchase phase boundaries and as cached enemy/recap evidence ages.
     var cutoffs = data.purchases?.metadata?.phaseCutoffsMinutes ?? [12,24];
-    var minute = Number.isFinite(snapshot.minute) ? [Math.floor(snapshot.minute / 5),
-      cutoffs.filter(cutoff => snapshot.minute >= cutoff).length] : null;
-    var key = JSON.stringify([context, minute, personal, snapshot.ownLoadout?.freeSlots,
+    if (Number.isFinite(snapshot.ownLoadout?.souls)) {
+      var souls = snapshot.ownLoadout.souls;
+      state.walletBand = souls > 3200 ? 2 : souls > 1600 ? 1 : 0;
+    }
+    var now = snapshot.minute;
+    if (nativeShopOpen() || state.cacheMinute == null || Math.floor(state.cacheMinute / 5) !== Math.floor(now / 5)) {
+      state.cacheMinute = now;
+    }
+    var minute = Number.isFinite(now) ? [state.cacheMinute, cutoffs.filter(cutoff => now >= cutoff).length] : null;
+    var evidence = JSON.stringify([context, minute, personal, snapshot.ownLoadout?.freeSlots,
       snapshot.ownLoadout?.recentItem, loadouts, snapshot.allies, deaths]);
+    // A background calculation with changed gear and no wallet cannot be
+    // reused as a high-wallet estimate when the native shop next opens.
+    if (!Number.isFinite(snapshot.ownLoadout?.souls) && state.evidence !== evidence) state.walletBand = 0;
+    state.evidence = evidence;
+    var key = state.walletBand + '/' + evidence;
     // A temporary simulator failure must not pin the fallback until a purchase.
     // Retry on a background tick, never with every toggle of the native shop.
     if (key === state.resultKey) {
-      if (calculation && calculation.key !== key) cancelCalculation();
-      if (state.fallback && origin === 'hud' && !calculation) beginCalculation(snapshot, key);
+      if (calculation && calculation.key !== key) {
+        cancelCalculation();
+        if (shopOpen && tabRequested !== null) render();
+      }
+      if (state.fallback && origin === 'hud' && !calculation) beginCalculation(snapshot, key, origin, readStart);
     } else if (key !== calculation?.key) {
-      beginCalculation(snapshot, key);
+      beginCalculation(snapshot, key, origin, readStart);
       if (shopOpen && !state.result) render();
     }
     return snapshot;
   }
 
   function close() {
+    finishTab('closed');
     if (pendingOpen !== null) $.CancelScheduled(pendingOpen);
     pendingOpen = null;
     if (!shopOpen) return;
@@ -805,8 +885,11 @@
         if (openNow) {
           if (data?.lite) return false;
           if (data?.live && engine?.beginLive) {
+            manualBudget = false;
+            applyBudget(state.result);
             // Confirm the current match before the counter tab can show cached cards.
             readRecommendations('shop');
+            items?.watchOwnership?.(ownershipChanged);
           } else {
             resetRecommendations();
             openingRefresh = $.Schedule(.2, function () {
@@ -817,6 +900,9 @@
         } else {
           if (openingRefresh !== null) $.CancelScheduled(openingRefresh);
           openingRefresh = null;
+          // The selected build can populate after the opening event. Take
+          // one final sample even if the purchase closed the shop immediately.
+          if (data?.live && items?.watchOwnership && state.ownInventory) refreshPurchase(true);
           observeDeath(true);
         }
       }
@@ -828,6 +914,11 @@
   }
 
   function show() {
+    // Stock panels can be populated after the native shop opening event.
+    if (data?.live && items?.watchOwnership) {
+      items.watchOwnership(ownershipChanged);
+      readRecommendations('tab');
+    }
     if (data?.lite && roster) {
       state.snapshot = roster.read();
       telemetry?.observe(state.snapshot,'tab');
@@ -850,6 +941,7 @@
       if (!root) return;
       panels = createView(root);
     }
+    if (data?.live) tabRequested = Date.now();
     if (items?.prepareCatalog && !preparedCatalog) {
       preparedCatalog = true;
       var previousSelection = nativeSelection();
@@ -860,7 +952,7 @@
           pendingOpen = null;
           var selected = nativeSelection();
           if (!shop.BHasClass('gShopOpen') ||
-              (selected !== 'showingAllItems' && selected !== previousSelection)) return;
+              (selected !== 'showingAllItems' && selected !== previousSelection)) { finishTab('closed'); return; }
           var loaded = items.catalogReady();
           if (!loaded && retry) {
             pendingOpen = $.Schedule(.2, function () { finish(false); });

@@ -7,6 +7,7 @@ const components = Object.fromEntries(readProjectData('raw-items')
   .filter(item => item.component_items?.length).map(item => [item.class_name, item.component_items]));
 
 export const {analyzeMatch, normalizeSnapshot} = createCounterModel({
+  fullTiming: readProjectData('full-timing'),
   purchaseModel: readProjectData('purchase-model'),
   purchases: readProjectData('role-purchases'), catalog: readProjectData('catalog'), baseHeroes: readProjectData('hero-dossiers').heroes, components,
 });

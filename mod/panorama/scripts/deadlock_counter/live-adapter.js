@@ -63,7 +63,11 @@
     const factor = row.prediction?.factor;
     const adjustment = Number.isFinite(factor) && (factor <= 0.85 || factor >= 1.15) ?
       ' Модель покупок ' + (factor > 1 ? '+' : '') + Math.round(100 * (factor - 1)) + '% к оценке.' : '';
-    const fit = row.buyer.reason + covered + adjustment + matchupNote + ' ';
+    const timing = row.history?.timing;
+    const windowNote = timing >= 1.25 ? ' Часто покупают на этой стадии.' :
+      timing <= .7 ? ' На этой стадии покупают редко.' : '';
+    const sequenceNote = row.history?.sequence >= 1.15 ? ' Часто берут после последней покупки.' : '';
+    const fit = row.buyer.reason + windowNote + sequenceNote + covered + adjustment + matchupNote + ' ';
     if (row.matchup) {
       const details = presentMatchup(row.matchup, names, heroName);
       details.buyer.reason = fit + details.buyer.reason;
@@ -106,7 +110,7 @@
         return list;
       });
     }
-    return {own:result.own.hero, enemies:selection.enemies, phases:{any:phase},
+    return {autoBudget:result.autoBudget, own:result.own.hero, enemies:selection.enemies, phases:{any:phase},
       ...(result.telemetry ? {telemetry:result.telemetry} : {}),
       diagnostic:{scenarioCount:result.scenarioCount, rated:result.team.length,
         deathHistory:result.deathHistory,

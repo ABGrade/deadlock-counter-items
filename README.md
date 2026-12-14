@@ -1,5 +1,13 @@
 # Counter Items для Deadlock
 
+[Скачать Full 0.8.2-test для клиента 6913](https://github.com/ABGrade/deadlock-counter-items/releases/download/v0.8.2-test/Counter-Items-Full-0.8.2-test-6913.zip)
+
+[Full 0.8.2-test для клиента 6913](scripts/ml/full-082.md) · обновление закупа, проверка задержек и результаты стенда.
+
+[Full 0.8.1-test для клиента 6913](scripts/ml/full-081.md) · проверка рекомендаций на 900 покупках.
+
+[Full 0.8.0-test для клиента 6913](scripts/ml/full-080.md) · локальная сборка с автоматическим бюджетом и учётом последовательности покупок.
+
 [Скачать Lite и Full для клиента 6913](https://github.com/ABGrade/deadlock-counter-items/releases/tag/v0.7.0-test). Включайте только один VPK.
 
 Каталог и модель подготовлены на 6911. Определения способностей и предметов в установленном клиенте 6913 совпали с 6911. Обе версии пересобраны с ресурсами 6913.

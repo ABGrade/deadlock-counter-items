@@ -105,6 +105,7 @@ function Read-Bytes([IO.Stream]$stream, [byte[]]$buffer) {
 function Read-NewConsole($cursor) {
     $file = [IO.FileInfo]::new($logPath)
     if (!$file.Exists) {
+        $cursor.More = $false
         $cursor.Stamp = $null
         return
     }
@@ -125,7 +126,7 @@ function Read-NewConsole($cursor) {
             $reset = $read -ne $anchor.Length -or [Convert]::ToBase64String($anchor) -cne [Convert]::ToBase64String($cursor.Anchor)
         }
         if ($reset) {
-            $cursor.Offset = [Math]::Max(0L, $length - $limit)
+            $cursor.Offset = 0L  # Recover earlier matches even when the recorder starts late.
             $cursor.SkipFirst = $cursor.Offset -gt 0
             $cursor.Anchor = $null
         }
@@ -245,8 +246,9 @@ try {
                 if ($Once) { throw }
                 # A match can rotate the console log while it is being opened.
                 $cursor = $prior
+                $cursor.More = $false
             }
-        } while (!$Once -and !$signal.WaitOne($PollSeconds * 1000))
+        } while ($cursor.More -or (!$Once -and !$signal.WaitOne($PollSeconds * 1000)))
         if (!$Once) {
             $text = Read-NewConsole $cursor
             if ($text) { Save-Batch $text $recorded }

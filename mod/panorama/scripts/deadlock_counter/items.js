@@ -294,29 +294,82 @@
     return Number.isSafeInteger(souls) ? souls : undefined;
   }
 
+  // Stock cards may live in the selected build before the complete catalog
+  // is created. Subscribe only to changes in ownership, never to wallet ticks.
+  var stockLists = ['ShopModsFiltered','ShopModsSelectedBuild','ShopModsRecommended'];
+  var watched;
+  function watchOwnership(onChange) {
+    if (!shop.DeadlockCounterData?.live || typeof $.RegisterEventHandler !== 'function') return;
+    if (!watched) watched = new WeakSet();
+    function state(card) {
+      return card.BHasClass('owned') ? 1 : card.BHasClass('usedAsComponent') ? 2 : 0;
+    }
+    function watch(card) {
+      if (watched.has(card)) return;
+      var last = state(card);
+      $.RegisterEventHandler('StyleClassesChanged', card, function () {
+        if (!valid(card)) return false;
+        var current = state(card);
+        if (current !== last) {
+          last = current;
+          if (valid(shop) && shop.BHasClass('gShopOpen') && !shop.BHasClass('gEditingBuilds')) onChange();
+        }
+        return false;
+      });
+      watched.add(card);
+    }
+    for (var id of stockLists) {
+      var list = shop.FindChildTraverse(id);
+      if (!valid(list)) continue;
+      for (var label of list.FindChildrenWithClassTraverse('modName') || []) {
+        for (var card = label; valid(card) && card !== list; card = card.GetParent()) {
+          if (card.paneltype === 'CitadelShopMod') { watch(card); break; }
+        }
+      }
+    }
+  }
+
+  var identityIndex;
+  function stockIdentities(entries) {
+    if (identityIndex?.entries !== entries) {
+      identityIndex = {entries, keys:entries.map(item => ({
+        key:item.key, name:normalizeName(item.name), ru:normalizeName(item.nameRu),
+        cls:classUses[stockClasses[item.key]] === 1 ? stockClasses[item.key] : null,
+      }))};
+    }
+    return identityIndex.keys;
+  }
+
   function ownedLoadout() {
     var data = shop.DeadlockCounterData;
-    var list = shop.FindChildTraverse('ShopModsFiltered');
     var owned = new Set();
     var consumed = new Set();
     function recordOwnership(node, key) {
       if (node.BHasClass('owned')) owned.add(key);
       else if (node.BHasClass('usedAsComponent')) consumed.add(key);
     }
-    if (data && data.live && valid(list)) {
-      var entries = data.live.catalog.items;
-      var ownedCards = list.FindChildrenWithClassTraverse('owned') || [];
-      var componentCards = list.FindChildrenWithClassTraverse('usedAsComponent') || [];
-      for (var node of new Set([...ownedCards, ...componentCards])) {
+    if (data && data.live) {
+      var entries = stockIdentities(data.live.catalog.items);
+      var cards = new Set();
+      for (var id of stockLists) {
+        var list = shop.FindChildTraverse(id);
+        if (!valid(list)) continue;
+        for (var cls of ['owned','usedAsComponent']) {
+          for (var card of list.FindChildrenWithClassTraverse(cls) || []) cards.add(card);
+        }
+      }
+      for (var node of cards) {
         if (!valid(node) || node.paneltype !== 'CitadelShopMod') continue;
         var label = (node.FindChildrenWithClassTraverse('modName') || [])[0];
         var labelName = normalizeName(label && label.text);
-        var matches = entries.filter(function (item) {
-          if (labelName && [item.name, item.nameRu].map(normalizeName).includes(labelName)) return true;
-          var cls = stockClasses[item.key];
-          return cls && classUses[cls] === 1 && node.BHasClass(cls);
-        });
-        if (matches.length === 1) recordOwnership(node, matches[0].key);
+        var key = null;
+        for (var entry of entries) {
+          if (!(labelName && (entry.name === labelName || entry.ru === labelName)) &&
+              !(entry.cls && node.BHasClass(entry.cls))) continue;
+          if (key) { key = null; break; } // Conflicting name and class evidence.
+          key = entry.key;
+        }
+        if (key) recordOwnership(node, key);
       }
       borrowedCards.forEach(function (saved) {
         if (valid(saved.card)) recordOwnership(saved.card, saved.entry.key);
@@ -355,5 +408,5 @@
   shop.DeadlockCounterItems = {bindTooltip:bindTooltip, hideTooltip:hideTooltip,
     activate:activate, openInCatalog:openInCatalog, catalogReady:catalogReady, prepareCatalog:prepareCatalog,
     mount:mount, restoreCards:restoreCards,
-    ownedLoadout:ownedLoadout, readSouls:readSouls, diagnostic:function () { return diagnostic; }};
+    watchOwnership:watchOwnership, ownedLoadout:ownedLoadout, readSouls:readSouls, diagnostic:function () { return diagnostic; }};
 })();

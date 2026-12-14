@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {predictMargin,featureNames} from './predict.mjs';
+import {predictMargin,featureNames,fullAdjustment} from './predict.mjs';
 import {normalizeSnapshot,analyzeMatch} from './model.mjs';
 
 const model=JSON.parse(readFileSync(new URL('../../data/purchase-model.json',import.meta.url)));
@@ -21,7 +21,8 @@ test('purchase adjustment needs observed equipment, preserves combat utility and
     const original=baseline.find(i=>i.key===row.key);
     assert.equal(original.combatScore,row.combatScore);
     assert.equal(original.prediction,undefined);
-    assert.ok(row.prediction.factor>=.68 && row.prediction.factor<=1.33);
+    assert.ok(row.prediction.rawFactor>=.68 && row.prediction.rawFactor<=1.33);
+    assert.ok(row.prediction.factor>=.55 && row.prediction.factor<=1.65);
     if(!row.combatScore)assert.equal(row.scoreExact,0);
   }
   for(const change of [{minute:51},{own:{hero:'Abrams'}}]){
@@ -54,4 +55,12 @@ test('only confirmed full inventories suggest a cheap sale, upgrades do not requ
   assert.equal(rows.find(i=>i.name==='Colossus').replacement,undefined);
   const partial=analyzeMatch({...input,own:{...own,items:items.slice(1)}});
   assert.equal(partial.team.find(i=>i.name==='Metal Skin').status,'slot-blocked');
+});
+
+test('Full adjusts the learned factor once and limits extra penalties for lifesaving counters',()=>{
+  assert.equal(fullAdjustment(undefined,0),undefined);
+  assert.equal(fullAdjustment({factor:.68},14.9).factor,.55);
+  assert.equal(fullAdjustment({factor:.68},15).factor,.68);
+  assert.equal(fullAdjustment({factor:1},0).factor,1);
+  assert.equal(fullAdjustment({factor:1.33},0).factor,1.65);
 });

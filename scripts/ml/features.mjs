@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {itemEffects} from '../../prototype/live-counter/mechanics.mjs';
-import {featureNames,purchaseContext,purchaseFeatures} from '../../prototype/live-counter/predict.mjs';
-const store='output/training/';
+import {rankFeatures as featureNames,purchaseFeatures} from './rank-features.mjs';
+import {purchaseContext} from '../../prototype/live-counter/predict.mjs';
+const inputDir='output/training/';
+const store='output/rank/';
+fs.mkdirSync(store,{recursive:true});
+if(!fs.existsSync(store+'previous.json'))fs.copyFileSync('data/purchase-model.json',store+'previous.json');
 const load=name=>JSON.parse(fs.readFileSync('data/'+name+'.json'));
 const catalog=load('catalog');
 const heroes=new Map(catalog.heroes.map(h=>[h.id,h]));
@@ -10,8 +14,8 @@ const items=new Map(catalog.items.map(i=>[i.id,i]));
 const options=catalog.items.filter(i=>i.tier<=4 && itemEffects(i));
 const parts=new Map(load('raw-items').map(i=>[i.class_name,i.component_items??[]]));
 const matches=new Map();
-for(const file of fs.readdirSync(store).filter(f=>f.endsWith('.json.gz')).sort()){
-  for(const [id,date,players] of JSON.parse(gunzipSync(fs.readFileSync(store+file)))){
+for(const file of fs.readdirSync(inputDir).filter(f=>f.endsWith('.json.gz')).sort()){
+  for(const [id,date,players] of JSON.parse(gunzipSync(fs.readFileSync(inputDir+file)))){
     if(players.some(([,hero])=>!heroes.has(hero)))continue;
     matches.set(id,{date,players:players.map(([team,hero,events])=>({team,hero:heroes.get(hero).name,key:heroes.get(hero).key,
       events:events.map(([time,id,sold])=>({time,item:items.get(id),sold}))}))});
@@ -31,25 +35,34 @@ function* samples(game){
   for(const p of game.players){
     for(const {time,item,sold} of p.events){
       if(!options.includes(item)||time<60||time>3000||sold===time)continue;
+      if(p.events.filter(e=>e.time===time).length!==1)continue;
       const gear=held(p,time);
       if(gear.length>12 || gear.includes(item) || !gear.length)continue;
       const opponents=game.players.filter(x=>x.team!==p.team);
       const allies=game.players.filter(x=>x.team===p.team && x!==p);
       if(opponents.length!==6 || allies.length!==5)continue;
-      yield {p,gear,opponents,allies,time,item};
+      const previous=p.events.filter(e=>e.time<time&&(!e.sold||e.sold>=time));
+      const last=previous.at(-1)?.time!==previous.at(-2)?.time?previous.at(-1)?.item.key:undefined;
+      yield {p,gear,opponents,allies,time,item,last};
     }
   }
 }
 const count=(map,k,n=1)=>map[k]=(map[k]??0)+n;
-const base={n:0,hero:{},against:{},with:{}};
-const prior=Object.fromEntries(options.map(i=>[i.key,{n:0,minutes:0,rates:{},times:{},against:{},with:{}}]));
+const extra=()=>({byTime:Array(13).fill(0),bySpend:Array(13).fill(0),after:{}});
+const base={...extra(),n:0,hero:{},against:{},with:{}};
+const prior=Object.fromEntries(options.map(i=>[i.key,{...extra(),n:0,minutes:0,rates:{},times:{},against:{},with:{}}]));
 const split=game=>game.date.slice(0,10)<'2026-12-07'?'prior':game.date.slice(0,10)<'2026-12-12'?'train':'test';
 const sizes={prior:0,train:0,test:0};
 for(const game of matches.values()){
   sizes[split(game)]++;
   if(split(game)!=='prior')continue;
-  for(const {p,gear,opponents,time,item} of samples(game)){
+  for(const {p,gear,opponents,time,item,last} of samples(game)){
     const row=prior[item.key];
+    for(const obj of [row,base]){
+      count(obj.byTime,Math.min(12,Math.floor(time/240)));
+      count(obj.bySpend,Math.min(12,Math.floor(gear.reduce((a,i)=>a+i.cost,0)/3200)));
+      if(last)count(obj.after,last);
+    }
     base.n++;row.n++;row.minutes+=time/60;
     count(base.hero,p.hero);count(row.rates,p.hero);count(row.times,p.hero,time/60);
     for(const e of opponents){count(base.against,e.hero);count(row.against,e.hero)}
@@ -66,6 +79,14 @@ for(const r of Object.values(prior)){
     r.rates[hero]=round((k+25*r.rate)/(n+25));
     r.times[hero]=round(((r.times[hero]??0)+10*r.time)/(k+10));
   }
+  for(const field of ['byTime','bySpend']){
+    r[field]=r[field].map((n,k)=>round((n+4)/(base[field][k]*r.rate+4)));
+  }
+  for(const [key,n] of Object.entries(base.after)){
+    const value=((r.after[key]??0)+6)/(n*r.rate+6);
+    if(Math.abs(value-1)>.12)r.after[key]=round(value);
+    else delete r.after[key];
+  }
   for(const category of ['with','against'])for(const [key,n] of Object.entries(base[category])){
     r[category][key]=round(((r[category][key]??0)+15)/(n*r.rate+15));
   }
@@ -81,10 +102,10 @@ for(const part of ['train','test']){
   function flush(){fs.writeSync(file,buffer.subarray(0,offset));offset=0}
   for(const [id,game] of matches){
     if(split(game)!==part)continue;
-    for(const {p,gear,opponents,allies,time,item} of samples(game)){
+    for(const {p,gear,opponents,allies,time,item,last} of samples(game)){
       const observed=other=>({hero:other.hero,itemEntries:random()<.22?[]:held(other,time).filter(()=>random()<.82)});
       const enemies=opponents.map(observed), friends=allies.map(observed);
-      const own={hero:p.hero,itemEntries:gear,recentItem:random()<.45?gear.at(-1)?.key:undefined};
+      const own={hero:p.hero,itemEntries:gear,recentItem:random()<.6?last:undefined};
       const minute=Math.floor(time/60);
       const ctx=purchaseContext(own,enemies,friends,minute);
       const alternatives=options.filter(i=>i!==item&&!gear.includes(i)&&!i.disabledOnHeroes?.includes(p.key));

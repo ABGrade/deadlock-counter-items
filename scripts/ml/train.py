@@ -2,19 +2,28 @@
 import json
 from pathlib import Path
 import numpy as np
-from catboost import CatBoostClassifier
+from catboost import CatBoostClassifier, CatBoostRanker
+import sys
 
-root = Path('output/training')
+root = Path('output/rank')
+kind = sys.argv[1] if len(sys.argv)>1 else 'ranking'
+if kind not in ('ranking','binary'): raise ValueError(kind)
 stats = json.loads((root/'stats.json').read_text('utf8'))
 def dataset(name):
     return np.fromfile(root/(name+'.f32'), dtype='<f4').reshape(stats[name]['rows'], 2+len(stats['features']))
 
 train = dataset('train')
-model = CatBoostClassifier(iterations=130, depth=6, learning_rate=.13, l2_leaf_reg=4,
+params = dict(iterations=120, depth=5, learning_rate=.16, l2_leaf_reg=3,
                            random_seed=117, allow_writing_files=False, verbose=False, thread_count=6)
-model.fit(train[:,2:], train[:,1])
-model.save_model(str(root/'native.json'), format='json')
-native = json.loads((root/'native.json').read_text('utf8'))
+if kind == 'ranking':
+    model=CatBoostRanker(loss_function='QuerySoftMax',**params)
+    model.fit(train[:,2:],train[:,1],group_id=train[:,0].astype('int32'))
+else:
+    model=CatBoostClassifier(**params)
+    model.fit(train[:,2:],train[:,1])
+stats['objective']=kind
+model.save_model(str(root/(kind+'-native.json')), format='json')
+native = json.loads((root/(kind+'-native.json')).read_text('utf8'))
 scale, (bias,) = native['scale_and_bias']
 trees = []
 for tree in native['oblivious_trees']:
@@ -24,7 +33,7 @@ for tree in native['oblivious_trees']:
         splits.extend([split['float_feature_index'],split['border']])
     trees.append([splits,[round(x,9) for x in tree['leaf_values']]])
 def margin(x):
-    return model.predict(x[:,2:], prediction_type='RawFormulaVal', thread_count=6)
+    return model.predict(x[:,2:],thread_count=6,**({} if kind=='ranking' else {'prediction_type':'RawFormulaVal'}))
 
 center = float(np.quantile(margin(train), .80))
 del train
@@ -46,4 +55,4 @@ if stats['boost']['top3']<=stats['hero']['top3']:
 samples = [[test[i,2:].tolist(),float(scores[i])] for i in np.linspace(0,len(test)-1,12,dtype=int)]
 artifact = dict(schema=1,client=stats['client'],stats=stats,scale=scale,bias=bias,center=center,
                 prior=json.loads((root/'prior.json').read_text('utf8')),trees=trees,parity=samples)
-Path('data/purchase-model.json').write_text(json.dumps(artifact,allow_nan=False,separators=(',',':')),encoding='utf8')
+(root/(kind+'.json')).write_text(json.dumps(artifact,allow_nan=False,separators=(',',':')),encoding='utf8')

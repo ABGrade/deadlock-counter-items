@@ -10,8 +10,8 @@ if /i "%~1"=="lite" goto lite
 if not exist mod\build mkdir mod\build
 "%DEADLOCK_PANORAMA_COMPILER%" kv3 --archive "%DEADLOCK_DIR%\game\citadel\pak01_dir.vpk" scripts/abilities.vdata_c >mod\build\abilities-6913.json || goto failed
 node scripts\build-panorama-mod.mjs --live --reference-abilities mod\build\abilities-6913.json || goto failed
-copy /y "mod\dist\Counter Items.vpk" mod\dist\Counter-Items-0.7.0-test.vpk >nul || goto failed
-echo Ready: mod\dist\Counter-Items-0.7.0-test.vpk
+copy /y "mod\dist\Counter Items.vpk" mod\dist\Counter-Items-Full-0.8.2-test-6913.vpk >nul || goto failed
+echo Ready: mod\dist\Counter-Items-Full-0.8.2-test-6913.vpk
 pause
 exit /b 0
 :lite

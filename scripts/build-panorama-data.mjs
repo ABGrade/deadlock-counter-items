@@ -199,6 +199,12 @@ export async function buildPanoramaData({source = root, dataDir = join(source, '
   const dynamic = live ? liveModelData(catalog, await load('hero-dossiers.json'), rawItems) : undefined;
   if (dynamic) {
     try {
+      const timeline = await load('full-timing.json');
+      if (timeline.client === catalog.metadata.clientVersion) dynamic.fullTiming = timeline;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    try {
       const {parity, ...model} = await load('purchase-model.json');
       if (model.client === catalog.metadata.clientVersion) dynamic.purchaseModel = model;
     } catch (error) {

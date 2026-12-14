@@ -40,7 +40,7 @@
     inventories.clear();
     shown.clear();
     deathEvents.clear();
-    record('match_start', second, {client, dataset, build:variant === 'Lite' ? 'Lite-6913' : '0.7.0-test', own, training:training ?? null});
+    record('match_start', second, {client, dataset, build:variant === 'Lite' ? 'Lite-6913' : '0.8.2-test', own, training:training ?? null});
   }
 
   function end(reason) {
@@ -48,13 +48,13 @@
     match = null;
   }
 
-  function inventory(slot, hero, entry, second, origin) {
+  function inventory(slot, hero, entry, second, origin, ownershipReadMs) {
     const items = entry?.items ?? null;
     const visibility = entry?.inventory ?? 'unknown';
     const signature = JSON.stringify([hero, items, visibility]);
     if (inventories.get(slot) === signature) return;
     inventories.set(slot, signature);
-    record('inventory',second,{slot,hero,items,visibility,origin,ageSeconds:entry?.ageSeconds ?? null});
+    record('inventory',second,{slot,hero,items,visibility,origin,ownershipReadMs,ageSeconds:entry?.ageSeconds ?? null});
   }
 
   function observe(snapshot, origin) {
@@ -75,7 +75,7 @@
     const personal = ownLoadout ?? (Array.isArray(ownHudItems) ? {
       items:ownHudItems, inventory:snapshot.ownHudInventory ?? 'partial',
     } : null);
-    if (personal || !inventories.has('own')) inventory('own',own,personal,matchSecond,origin);
+    if (personal || !inventories.has('own')) inventory('own',own,personal,matchSecond,origin,snapshot.ownershipReadMs);
     snapshot.allies?.forEach((ally,index) => {
       if (ally.hero) inventory('ally:' + (index + 1),ally.hero,ally,matchSecond,origin);
     });
@@ -104,13 +104,13 @@
       partial:recap ? !!recap.partial : null,sources,sourceMethod:recap?.sourceMethod,finishingHit:finishingHit ?? null});
   }
 
-  function calculated(snapshot, result, failure) {
+  function calculated(snapshot, result, failure, timing) {
     if (!match || match.epoch !== snapshot.matchEpoch) return null;
     const id = ++calculation;
     const details = result?.diagnostic;
     const trace = result?.telemetry;
     const deaths = snapshot.deaths ?? [];
-    record('calculation',snapshot.matchSecond,{id,mode:variant === 'Lite' ? 'lite' : failure ? 'fallback' : 'live',error:failure ?? null,
+    record('calculation',snapshot.matchSecond,{id,mode:variant === 'Lite' ? 'lite' : failure ? 'fallback' : 'live',error:failure ?? null, timing,
       own:snapshot.own, ownSouls:snapshot.ownLoadout?.souls ?? null, scenarioCount:details?.scenarioCount,
       minute:Number.isFinite(snapshot.minute) ? snapshot.minute : null,
       rated:details?.rated, damageMix:details?.damageMix,
@@ -144,5 +144,10 @@
     }
   }
 
-  shop.DeadlockCounterTelemetry = {observe,death,calculated,displayed};
+  function tab(snapshot, outcome, elapsedMs, calculation) {
+    if (variant !== 'Full' || !match || match.epoch !== snapshot?.matchEpoch) return;
+    record('tab',snapshot.matchSecond,{outcome,elapsedMs,calculation:outcome === 'closed' ? null : calculation});
+  }
+
+  shop.DeadlockCounterTelemetry = {observe,death,calculated,displayed,tab};
 })();

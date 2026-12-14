@@ -70,3 +70,31 @@ export function predictPurchase(model,ctx,item,mode) {
   const factor=Math.max(.68,Math.min(1.33,Math.exp(.18*(margin-model.center))));
   return {margin,factor};
 }
+
+// Four-minute intervals. Interpolate around their centres to avoid a sudden jump.
+export function timingFit(data,own,minute,item) {
+  const curve=data?.rates?.[own.hero]?.[item.key] ?? data?.rates?.['*']?.[item.key];
+  const sequence=(data?.transitions?.[own.recentItem]?.[item.key] ?? 100)/100;
+  if (!curve || !curve.length) return {timing:1,sequence};
+  const x=Math.min(curve.length-1,Math.max(0,minute/4-.5));
+  const k=Math.floor(x);
+  const timing=(curve[k]+(x-k)*((curve[k+1]??curve[k])-curve[k]))/100;
+  return {timing,sequence};
+}
+
+// A planning ceiling, not a claim that the item is currently affordable.
+export function defaultBudget(own,minute) {
+  const spent=own.itemEntries.reduce((sum,i)=>sum+i.cost,0);
+  const wallet=own.souls??0;
+  if(wallet>3200 || minute>=16 || spent>=14400)return 6400;
+  if(wallet>1600 || minute>=8 || spent>=6400)return 3200;
+  return 1600;
+}
+
+// Preserve the previous discount for items that save at least 15% of simulated lives.
+export function fullAdjustment(prediction,survivalGain) {
+  if (!prediction) return undefined;
+  const f=prediction.factor;
+  const factor=survivalGain>=15 && f<1 ? f : Math.max(.55,Math.min(1.65,f**1.8));
+  return {...prediction,rawFactor:f,factor};
+}

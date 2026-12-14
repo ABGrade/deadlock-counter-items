@@ -11,7 +11,7 @@ export async function liveModelSource(root) {
     ['fightModule', `${model}/fight.mjs`, ['mechanicsModule'], ['simulateFight','prepareTimeline']],
     ['matchupModule', `${model}/matchup.mjs`, ['profileModule','mechanicsModule'], ['cheatDeathMatchup', 'escapeRating', 'escapeAbility']],
     ['threatModule', `${model}/threats.mjs`, ['profileModule', 'buyerModule', 'matchupModule', 'mechanicsModule'], ['buildThreats', 'generateScenariosIncrementally', 'offensiveStats','investmentBonuses']],
-    ['predictModule', `${model}/predict.mjs`, ['profileModule'], ['purchaseContext','predictPurchase','featureNames']],
+    ['predictModule', `${model}/predict.mjs`, ['profileModule'], ['purchaseContext','predictPurchase','featureNames','timingFit','defaultBudget','fullAdjustment']],
     ['modelModule', `${model}/model-core.mjs`, ['profileModule', 'buyerModule', 'mechanicsModule', 'fightModule', 'threatModule', 'matchupModule','predictModule'], ['createCounterModel']],
   ];
   const code = await Promise.all(modules.map(async ([name, file, dependencies, exports]) => {
